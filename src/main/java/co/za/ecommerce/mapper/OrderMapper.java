@@ -43,6 +43,8 @@ public class OrderMapper {
         dto.setShippedDate(order.getShippedDate());
         dto.setStatusHistory(toStatusHistoryDTOList(order.getStatusHistory()));
         dto.setRefunds(toRefundDTOList(order.getRefunds()));
+        dto.setDeleted(order.isDeleted());
+        dto.setDeletedAt(order.getDeletedAt());
 
         return dto;
     }

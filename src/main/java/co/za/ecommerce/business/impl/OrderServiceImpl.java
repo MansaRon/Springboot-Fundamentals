@@ -126,7 +126,10 @@ public class OrderServiceImpl implements OrderService {
     public OrderDTO getOrderById(ObjectId orderId) {
         log.info("Fetching order by ID: {}", orderId);
 
-        Order order = orderRepository.findByIdAndDeletedFalse(orderId)
+        // Admin-only lookup: includes soft-deleted orders so a removed order can still be
+        // inspected for audit (surfaced with the deleted/deletedAt flags). Lists and the
+        // customer-scoped lookup still exclude soft-deleted orders.
+        Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderException(
                         HttpStatus.NOT_FOUND.toString(),
                         "Order not found",
@@ -539,6 +542,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @CacheEvict(value = "orders", allEntries = true)
     public int deleteStaleOrders(int olderThanDays) {
         log.info("Soft-deleting stale CANCELLED orders older than {} days", olderThanDays);
 

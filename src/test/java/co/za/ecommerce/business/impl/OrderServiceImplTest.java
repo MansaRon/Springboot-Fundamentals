@@ -216,7 +216,7 @@ class OrderServiceImplTest {
         @Test
         @DisplayName("shouldReturnOrderDTOWhenOrderExists")
         void shouldReturnOrderDTOWhenOrderExists() {
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
                 mapperMock.when(() -> OrderMapper.mapToOrderDTO(savedOrder)).thenReturn(orderDTO);
@@ -229,9 +229,24 @@ class OrderServiceImplTest {
         }
 
         @Test
+        @DisplayName("shouldReturnSoftDeletedOrderForAdminAudit")
+        void shouldReturnSoftDeletedOrderForAdminAudit() {
+            // Admin audit lookup includes soft-deleted orders (no exception, no filter).
+            savedOrder.setDeleted(true);
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
+
+            try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
+                mapperMock.when(() -> OrderMapper.mapToOrderDTO(savedOrder)).thenReturn(orderDTO);
+
+                assertThat(orderService.getOrderById(orderId)).isNotNull();
+            }
+            verify(orderRepository, never()).findByIdAndDeletedFalse(any());
+        }
+
+        @Test
         @DisplayName("shouldThrowOrderExceptionWhenOrderNotFound")
         void shouldThrowOrderExceptionWhenOrderNotFound() {
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.empty());
+            when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> orderService.getOrderById(orderId))
                     .isInstanceOf(OrderException.class)

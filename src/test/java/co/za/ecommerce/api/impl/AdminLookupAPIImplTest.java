@@ -36,6 +36,7 @@ class AdminLookupAPIImplTest {
 
     @Autowired private MockMvc mockMvc;
     @MockBean private LookupService lookupService;
+    @MockBean private CouponService couponService;
 
     @MockBean private OTPService otpService;
     @MockBean private UserService userService;

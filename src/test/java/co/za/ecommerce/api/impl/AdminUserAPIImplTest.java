@@ -42,6 +42,7 @@ class AdminUserAPIImplTest {
     @MockBean private OrderService orderService;
     @MockBean private WishlistService wishlistService;
     @MockBean private LookupService lookupService;
+    @MockBean private CouponService couponService;
     @MockBean private RefreshTokenService refreshTokenService;
     @MockBean private S3Service s3Service;
     @MockBean private ObjectMapper objectMapper;
