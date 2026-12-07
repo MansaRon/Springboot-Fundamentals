@@ -419,6 +419,14 @@ public interface OrderAPI {
                             @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                                     schema =
                                     @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Order has been removed and cannot be modified",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
                     })
     })
     ResponseEntity<OrderDTOApiResource> adjustOrderPricing(@PathVariable ObjectId orderId, @Valid @RequestBody OrderPricingUpdateRequest request);

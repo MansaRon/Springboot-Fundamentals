@@ -2,10 +2,14 @@ package co.za.ecommerce.api.impl;
 
 import co.za.ecommerce.api.AdminUserAPI;
 import co.za.ecommerce.config.AppConstants;
+import co.za.ecommerce.dto.api.OrderDTOListApiResource;
 import co.za.ecommerce.dto.api.ResetPwdDTOApiResource;
 import co.za.ecommerce.dto.api.UserListDTOApiResource;
 import co.za.ecommerce.dto.api.UsersListApiResource;
+import co.za.ecommerce.dto.order.OrderDTO;
 import co.za.ecommerce.model.AccountStatus;
+
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
@@ -91,6 +95,22 @@ public class AdminUserAPIImpl extends API implements AdminUserAPI {
                         .timestamp(now())
                         .data(userService.updateUserStatus(id, AccountStatus.ACTIVE))
                         .message("User reactivated.")
+                        .status(String.valueOf(HttpStatus.OK))
+                        .statusCode(HttpStatus.OK.value())
+                        .build()
+        );
+    }
+
+    @Override
+    @GetMapping("/{id}/orders")
+    public ResponseEntity<OrderDTOListApiResource> getUserOrders(@PathVariable ObjectId id) {
+        log.info("ResponseEntity<OrderDTOListApiResource> getUserOrders(@PathVariable ObjectId id)");
+        List<OrderDTO> orders = orderService.getUserOrders(id);
+        return ResponseEntity.ok(
+                OrderDTOListApiResource.builder()
+                        .timestamp(now())
+                        .data(orders)
+                        .message(String.format("Retrieved %d order(s) for user.", orders.size()))
                         .status(String.valueOf(HttpStatus.OK))
                         .statusCode(HttpStatus.OK.value())
                         .build()

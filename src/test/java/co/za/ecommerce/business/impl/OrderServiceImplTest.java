@@ -419,7 +419,7 @@ class OrderServiceImplTest {
         @Test
         @DisplayName("shouldThrowWhenOrderNotFound")
         void shouldThrowWhenOrderNotFound() {
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.empty());
+            when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() ->
                     orderService.updateOrderStatus(orderId, OrderStatus.PROCESSING, null))
@@ -430,10 +430,24 @@ class OrderServiceImplTest {
         }
 
         @Test
+        @DisplayName("shouldThrowConflictWhenOrderIsRemoved")
+        void shouldThrowConflictWhenOrderIsRemoved() {
+            savedOrder.setDeleted(true);
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
+
+            assertThatThrownBy(() ->
+                    orderService.updateOrderStatus(orderId, OrderStatus.PROCESSING, null))
+                    .isInstanceOf(OrderException.class)
+                    .hasMessageContaining("removed");
+
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("shouldThrowWhenTryingToUpdateCancelledOrder")
         void shouldThrowWhenTryingToUpdateCancelledOrder() {
             savedOrder.setOrderStatus(OrderStatus.CANCELLED);
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
 
             assertThatThrownBy(() ->
                     orderService.updateOrderStatus(orderId, OrderStatus.PROCESSING, null))
@@ -447,7 +461,7 @@ class OrderServiceImplTest {
         @DisplayName("shouldThrowWhenTryingToUpdateRefundedOrder")
         void shouldThrowWhenTryingToUpdateRefundedOrder() {
             savedOrder.setOrderStatus(OrderStatus.REFUNDED);
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
 
             assertThatThrownBy(() ->
                     orderService.updateOrderStatus(orderId, OrderStatus.DELIVERED, null))
@@ -459,7 +473,7 @@ class OrderServiceImplTest {
         @DisplayName("shouldThrowWhenTryingToSetDeliveredOrderToAnythingOtherThanRefunded")
         void shouldThrowWhenTryingToSetDeliveredOrderToAnythingOtherThanRefunded() {
             savedOrder.setOrderStatus(OrderStatus.DELIVERED);
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
 
             assertThatThrownBy(() ->
                     orderService.updateOrderStatus(orderId, OrderStatus.PROCESSING, null))
@@ -471,7 +485,7 @@ class OrderServiceImplTest {
         @DisplayName("shouldAllowDeliveredOrderToBeRefunded")
         void shouldAllowDeliveredOrderToBeRefunded() {
             savedOrder.setOrderStatus(OrderStatus.DELIVERED);
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
             when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
@@ -490,7 +504,7 @@ class OrderServiceImplTest {
         void shouldUpdateStatusAndAddHistoryEntryWithCustomNotes() {
             savedOrder.setOrderStatus(OrderStatus.CONFIRMED);
             savedOrder.setStatusHistory(new ArrayList<>());
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
             when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
@@ -513,7 +527,7 @@ class OrderServiceImplTest {
         void shouldAutoGenerateNotesWhenNullNotesProvided() {
             savedOrder.setOrderStatus(OrderStatus.CONFIRMED);
             savedOrder.setStatusHistory(new ArrayList<>());
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
             when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
@@ -535,7 +549,7 @@ class OrderServiceImplTest {
         void shouldSetShippedDateWhenStatusIsUpdatedToShipped() {
             savedOrder.setOrderStatus(OrderStatus.PROCESSING);
             savedOrder.setStatusHistory(new ArrayList<>());
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
             when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
@@ -554,7 +568,7 @@ class OrderServiceImplTest {
         void shouldSetDeliveredDateWhenStatusIsUpdatedToDelivered() {
             savedOrder.setOrderStatus(OrderStatus.SHIPPED);
             savedOrder.setStatusHistory(new ArrayList<>());
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
             when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
@@ -574,7 +588,7 @@ class OrderServiceImplTest {
         void shouldInitialiseStatusHistoryListWhenItIsNull() {
             savedOrder.setOrderStatus(OrderStatus.CONFIRMED);
             savedOrder.setStatusHistory(null);
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
             when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
@@ -594,12 +608,26 @@ class OrderServiceImplTest {
     class AdjustOrderPricing {
 
         @Test
+        @DisplayName("shouldThrowConflictWhenOrderIsRemoved")
+        void shouldThrowConflictWhenOrderIsRemoved() {
+            savedOrder.setDeleted(true);
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
+
+            assertThatThrownBy(() ->
+                    orderService.adjustOrderPricing(orderId, 20.0, null, "Goodwill"))
+                    .isInstanceOf(OrderException.class)
+                    .hasMessageContaining("removed");
+
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("shouldRecalculateTotalApplyDiscountRecordHistoryAndEmail")
         void shouldRecalculateTotalApplyDiscountRecordHistoryAndEmail() {
             // buildOrder: subtotal 99.98, tax 15.0, discount 0, shipping 50.0 -> total 164.98
             savedOrder.setOrderStatus(OrderStatus.CONFIRMED);
             savedOrder.setStatusHistory(new ArrayList<>());
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
             when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
@@ -624,7 +652,7 @@ class OrderServiceImplTest {
         @Test
         @DisplayName("shouldThrowWhenOrderNotFound")
         void shouldThrowWhenOrderNotFound() {
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.empty());
+            when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> orderService.adjustOrderPricing(orderId, 10.0, null, "x"))
                     .isInstanceOf(OrderException.class)
@@ -636,7 +664,7 @@ class OrderServiceImplTest {
         @DisplayName("shouldRejectAdjustmentForCancelledOrder")
         void shouldRejectAdjustmentForCancelledOrder() {
             savedOrder.setOrderStatus(OrderStatus.CANCELLED);
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
 
             assertThatThrownBy(() -> orderService.adjustOrderPricing(orderId, 10.0, null, "x"))
                     .isInstanceOf(OrderException.class)
@@ -649,7 +677,7 @@ class OrderServiceImplTest {
         @DisplayName("shouldRejectAdjustmentThatMakesTotalNegative")
         void shouldRejectAdjustmentThatMakesTotalNegative() {
             savedOrder.setOrderStatus(OrderStatus.CONFIRMED);
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(savedOrder));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(savedOrder));
 
             assertThatThrownBy(() -> orderService.adjustOrderPricing(orderId, 1000.0, null, "too much"))
                     .isInstanceOf(OrderException.class)
@@ -671,13 +699,37 @@ class OrderServiceImplTest {
         }
 
         @Test
+        @DisplayName("shouldRebookEvenWhenOriginalOrderIsRemoved")
+        void shouldRebookEvenWhenOriginalOrderIsRemoved() {
+            Product product = TestDataBuilder.buildProduct(new ObjectId());
+            product.setPrice(100.0);
+            Order original = originalWith(product, 1);
+            original.setDeleted(true); // archived/removed original
+
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(original));
+            when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
+                mapperMock.when(() -> OrderMapper.mapToOrderDTO(any())).thenReturn(orderDTO);
+
+                orderService.rebookOrder(orderId); // must NOT throw despite deleted original
+
+                ArgumentCaptor<Order> captor = ArgumentCaptor.forClass(Order.class);
+                verify(orderRepository).save(captor.capture());
+                // The NEW order is a live PENDING order, not deleted.
+                assertThat(captor.getValue().getOrderStatus()).isEqualTo(OrderStatus.PENDING);
+                assertThat(captor.getValue().isDeleted()).isFalse();
+            }
+        }
+
+        @Test
         @DisplayName("shouldClonePendingOrderAtCurrentPricesReserveStockAndEmail")
         void shouldClonePendingOrderAtCurrentPricesReserveStockAndEmail() {
             Product product = TestDataBuilder.buildProduct(new ObjectId());
             product.setPrice(100.0); // price changed since the original order
             Order original = originalWith(product, 2);
 
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(original));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(original));
             when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 
             try (MockedStatic<OrderMapper> mapperMock = mockStatic(OrderMapper.class)) {
@@ -712,7 +764,7 @@ class OrderServiceImplTest {
         void shouldThrowWhenOriginalHasNoItems() {
             Order original = TestDataBuilder.buildOrder(user);
             original.setOrderItems(List.of());
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(original));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(original));
 
             assertThatThrownBy(() -> orderService.rebookOrder(orderId))
                     .isInstanceOf(OrderException.class)
@@ -726,7 +778,7 @@ class OrderServiceImplTest {
         void shouldThrowWhenAProductIsUnavailable() {
             Order original = TestDataBuilder.buildOrder(user);
             original.setOrderItems(List.of(OrderItems.builder().product(null).quantity(1).build()));
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(original));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(original));
 
             assertThatThrownBy(() -> orderService.rebookOrder(orderId))
                     .isInstanceOf(OrderException.class)
@@ -739,7 +791,7 @@ class OrderServiceImplTest {
         void shouldNotSaveWhenInventoryInsufficient() {
             Product product = TestDataBuilder.buildProduct(new ObjectId());
             Order original = originalWith(product, 2);
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.of(original));
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(original));
             doThrow(new InventoryException("400", "Insufficient inventory", 400))
                     .when(inventoryService).reduceInventory(any());
 
@@ -751,7 +803,7 @@ class OrderServiceImplTest {
         @Test
         @DisplayName("shouldThrowWhenOrderNotFound")
         void shouldThrowWhenOrderNotFound() {
-            when(orderRepository.findByIdAndDeletedFalse(orderId)).thenReturn(Optional.empty());
+            when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> orderService.rebookOrder(orderId))
                     .isInstanceOf(OrderException.class)

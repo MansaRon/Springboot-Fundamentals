@@ -88,6 +88,23 @@ class AdminUserAPIImplTest {
     }
 
     @Nested
+    @DisplayName("GET /api/v1/admin/users/{id}/orders")
+    class GetUserOrders {
+        @Test
+        @DisplayName("shouldReturn200WithUserOrders")
+        void shouldReturn200WithUserOrders() throws Exception {
+            var order = co.za.ecommerce.dto.order.OrderDTO.builder().orderNumber("ORD-1").build();
+            when(orderService.getUserOrders(any(ObjectId.class))).thenReturn(java.util.List.of(order));
+
+            mockMvc.perform(get("/api/v1/admin/users/{id}/orders", USER_ID))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].orderNumber").value("ORD-1"));
+
+            verify(orderService).getUserOrders(any(ObjectId.class));
+        }
+    }
+
+    @Nested
     @DisplayName("PATCH /api/v1/admin/users/{id}/suspend")
     class Suspend {
         @Test

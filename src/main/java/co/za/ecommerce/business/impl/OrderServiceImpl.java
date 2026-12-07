@@ -263,7 +263,7 @@ public class OrderServiceImpl implements OrderService {
     public OrderDTO updateOrderStatus(ObjectId orderId, OrderStatus newStatus, String notes) {
         log.info("Updating order {} status to: {}", orderId, newStatus);
 
-        Order order = findOrderById(orderId);
+        Order order = findModifiableOrderById(orderId);
 
         validateStatusTransition(order.getOrderStatus(), newStatus);
 
@@ -300,7 +300,7 @@ public class OrderServiceImpl implements OrderService {
     public OrderDTO adjustOrderPricing(ObjectId orderId, Double discount, Double shippingCost, String reason) {
         log.info("Adjusting pricing for order {}", orderId);
 
-        Order order = findOrderById(orderId);
+        Order order = findModifiableOrderById(orderId);
 
         if (order.getOrderStatus() == OrderStatus.CANCELLED || order.getOrderStatus() == OrderStatus.DELIVERED) {
             throw new OrderException(
@@ -349,7 +349,9 @@ public class OrderServiceImpl implements OrderService {
     public OrderDTO rebookOrder(ObjectId orderId) {
         log.info("Rebooking order {}", orderId);
 
-        Order original = findOrderById(orderId);
+        // Rebook reads the original only as a template and creates a NEW order, so it's allowed
+        // even for a removed (archived) order — re-ordering a cancelled order for the customer.
+        Order original = findOrderByIdIncludingDeleted(orderId);
 
         List<OrderItems> originalItems = original.getOrderItems();
         if (originalItems == null || originalItems.isEmpty()) {
@@ -780,6 +782,32 @@ public class OrderServiceImpl implements OrderService {
                         "Order not found.",
                         HttpStatus.NOT_FOUND.value()
                 ));
+    }
+
+    /** Lookup that also resolves soft-deleted orders (404 only if genuinely absent). */
+    private Order findOrderByIdIncludingDeleted(ObjectId orderId) {
+        return orderRepository.findById(orderId)
+                .orElseThrow(() -> new OrderException(
+                        HttpStatus.NOT_FOUND.toString(),
+                        "Order not found.",
+                        HttpStatus.NOT_FOUND.value()
+                ));
+    }
+
+    /**
+     * Lookup for mutating actions: resolves the order (including soft-deleted) and rejects it
+     * with 409 if it has been removed. A removed order is an archived audit record — readable,
+     * but not modifiable.
+     */
+    private Order findModifiableOrderById(ObjectId orderId) {
+        Order order = findOrderByIdIncludingDeleted(orderId);
+        if (order.isDeleted()) {
+            throw new OrderException(
+                    HttpStatus.CONFLICT.toString(),
+                    "This order has been removed and cannot be modified.",
+                    HttpStatus.CONFLICT.value());
+        }
+        return order;
     }
 
     private List<OrderItems> createOrderItems(List<CartItems> cartItems) {

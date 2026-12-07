@@ -1,6 +1,7 @@
 package co.za.ecommerce.api;
 
 import co.za.ecommerce.dto.GlobalApiErrorResponse;
+import co.za.ecommerce.dto.api.OrderDTOListApiResource;
 import co.za.ecommerce.dto.api.ResetPwdDTOApiResource;
 import co.za.ecommerce.dto.api.UserListDTOApiResource;
 import co.za.ecommerce.dto.api.UsersListApiResource;
@@ -97,4 +98,15 @@ public interface AdminUserAPI {
                             schema = @Schema(implementation = GlobalApiErrorResponse.class)))
     })
     ResponseEntity<UserListDTOApiResource> unsuspendUser(@PathVariable ObjectId id);
+
+    @Operation(tags = "Admin User", summary = "Get a user's orders (admin)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "User orders retrieved",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = OrderDTOListApiResource.class))),
+            @ApiResponse(responseCode = "403", description = "Authorisation invalid",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = GlobalApiErrorResponse.class)))
+    })
+    ResponseEntity<OrderDTOListApiResource> getUserOrders(@PathVariable ObjectId id);
 }
