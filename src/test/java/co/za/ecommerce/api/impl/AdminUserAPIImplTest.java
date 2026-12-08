@@ -105,17 +105,17 @@ class AdminUserAPIImplTest {
     }
 
     @Nested
-    @DisplayName("PATCH /api/v1/admin/users/{id}/suspend")
-    class Suspend {
+    @DisplayName("PATCH /api/v1/admin/users/{id}/block")
+    class Block {
         @Test
-        @DisplayName("shouldSuspendUser")
-        void shouldSuspendUser() throws Exception {
+        @DisplayName("shouldBlockUser")
+        void shouldBlockUser() throws Exception {
             when(userService.updateUserStatus(any(ObjectId.class), eq(AccountStatus.SUSPENDED)))
                     .thenReturn(sampleUser(AccountStatus.SUSPENDED));
 
-            mockMvc.perform(patch("/api/v1/admin/users/{id}/suspend", USER_ID))
+            mockMvc.perform(patch("/api/v1/admin/users/{id}/block", USER_ID))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.message").value("User suspended."))
+                    .andExpect(jsonPath("$.message").value("User blocked."))
                     .andExpect(jsonPath("$.data.status").value("SUSPENDED"));
 
             verify(userService).updateUserStatus(any(ObjectId.class), eq(AccountStatus.SUSPENDED));
@@ -123,15 +123,15 @@ class AdminUserAPIImplTest {
     }
 
     @Nested
-    @DisplayName("PATCH /api/v1/admin/users/{id}/unsuspend")
-    class Unsuspend {
+    @DisplayName("PATCH /api/v1/admin/users/{id}/unblock")
+    class Unblock {
         @Test
         @DisplayName("shouldReactivateUser")
         void shouldReactivateUser() throws Exception {
             when(userService.updateUserStatus(any(ObjectId.class), eq(AccountStatus.ACTIVE)))
                     .thenReturn(sampleUser(AccountStatus.ACTIVE));
 
-            mockMvc.perform(patch("/api/v1/admin/users/{id}/unsuspend", USER_ID))
+            mockMvc.perform(patch("/api/v1/admin/users/{id}/unblock", USER_ID))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.message").value("User reactivated."))
                     .andExpect(jsonPath("$.data.status").value("ACTIVE"));

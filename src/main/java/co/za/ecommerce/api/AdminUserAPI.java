@@ -65,12 +65,12 @@ public interface AdminUserAPI {
     })
     ResponseEntity<UserListDTOApiResource> getUserById(@PathVariable ObjectId id);
 
-    @Operation(tags = "Admin User", summary = "Suspend a user")
+    @Operation(tags = "Admin User", summary = "Block a user")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "User suspended",
+            @ApiResponse(responseCode = "200", description = "User blocked",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = UserListDTOApiResource.class))),
-            @ApiResponse(responseCode = "400", description = "User cannot be suspended (awaiting confirmation)",
+            @ApiResponse(responseCode = "400", description = "User cannot be blocked (awaiting confirmation)",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = GlobalApiErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Authorisation invalid",
@@ -80,9 +80,9 @@ public interface AdminUserAPI {
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = GlobalApiErrorResponse.class)))
     })
-    ResponseEntity<UserListDTOApiResource> suspendUser(@PathVariable ObjectId id);
+    ResponseEntity<UserListDTOApiResource> blockUser(@PathVariable ObjectId id);
 
-    @Operation(tags = "Admin User", summary = "Unsuspend (reactivate) a user")
+    @Operation(tags = "Admin User", summary = "Unblock (reactivate) a user")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "User reactivated",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -97,7 +97,7 @@ public interface AdminUserAPI {
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = GlobalApiErrorResponse.class)))
     })
-    ResponseEntity<UserListDTOApiResource> unsuspendUser(@PathVariable ObjectId id);
+    ResponseEntity<UserListDTOApiResource> unblockUser(@PathVariable ObjectId id);
 
     @Operation(tags = "Admin User", summary = "Get a user's orders (admin)")
     @ApiResponses({

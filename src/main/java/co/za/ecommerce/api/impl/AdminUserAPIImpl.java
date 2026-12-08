@@ -72,14 +72,14 @@ public class AdminUserAPIImpl extends API implements AdminUserAPI {
     }
 
     @Override
-    @PatchMapping("/{id}/suspend")
-    public ResponseEntity<UserListDTOApiResource> suspendUser(@PathVariable ObjectId id) {
-        log.info("ResponseEntity<UserListDTOApiResource> suspendUser(@PathVariable ObjectId id)");
+    @PatchMapping("/{id}/block")
+    public ResponseEntity<UserListDTOApiResource> blockUser(@PathVariable ObjectId id) {
+        log.info("ResponseEntity<UserListDTOApiResource> blockUser(@PathVariable ObjectId id)");
         return ResponseEntity.ok(
                 UserListDTOApiResource.builder()
                         .timestamp(now())
                         .data(userService.updateUserStatus(id, AccountStatus.SUSPENDED))
-                        .message("User suspended.")
+                        .message("User blocked.")
                         .status(String.valueOf(HttpStatus.OK))
                         .statusCode(HttpStatus.OK.value())
                         .build()
@@ -87,9 +87,9 @@ public class AdminUserAPIImpl extends API implements AdminUserAPI {
     }
 
     @Override
-    @PatchMapping("/{id}/unsuspend")
-    public ResponseEntity<UserListDTOApiResource> unsuspendUser(@PathVariable ObjectId id) {
-        log.info("ResponseEntity<UserListDTOApiResource> unsuspendUser(@PathVariable ObjectId id)");
+    @PatchMapping("/{id}/unblock")
+    public ResponseEntity<UserListDTOApiResource> unblockUser(@PathVariable ObjectId id) {
+        log.info("ResponseEntity<UserListDTOApiResource> unblockUser(@PathVariable ObjectId id)");
         return ResponseEntity.ok(
                 UserListDTOApiResource.builder()
                         .timestamp(now())
