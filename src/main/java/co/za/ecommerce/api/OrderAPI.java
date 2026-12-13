@@ -1,12 +1,18 @@
 package co.za.ecommerce.api;
 
 import co.za.ecommerce.dto.GlobalApiErrorResponse;
+import co.za.ecommerce.dto.api.ApiResource;
+import co.za.ecommerce.dto.api.OrderDTOAllApiResource;
 import co.za.ecommerce.dto.api.OrderDTOApiResource;
 import co.za.ecommerce.dto.api.OrderDTOListApiResource;
 import co.za.ecommerce.dto.api.OrderStatisticsApiResource;
 import co.za.ecommerce.dto.api.OrderTrackingApiResource;
+import co.za.ecommerce.dto.api.RefundApiResource;
+import co.za.ecommerce.dto.api.RefundDTOListApiResource;
 import co.za.ecommerce.dto.order.OrderCancellationRequest;
+import co.za.ecommerce.dto.order.OrderPricingUpdateRequest;
 import co.za.ecommerce.dto.order.OrderStatusUpdateRequest;
+import co.za.ecommerce.dto.order.RefundRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -229,13 +235,13 @@ public interface OrderAPI {
     })
     ResponseEntity<OrderDTOListApiResource> getUserOrdersByStatus(@PathVariable ObjectId userId, @PathVariable String status);
 
-    @Operation(tags = "Order", summary = "Get all orders")
+    @Operation(tags = "Order", summary = "Get all orders (paginated)")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
                     description = "All Orders",
                     content = {
-                            @Content(schema = @Schema(implementation = OrderDTOListApiResource.class))
+                            @Content(schema = @Schema(implementation = OrderDTOAllApiResource.class))
                     }),
             @ApiResponse(
                     responseCode = "400",
@@ -278,7 +284,7 @@ public interface OrderAPI {
                                     @Schema(implementation = GlobalApiErrorResponse.class))
                     })
     })
-    ResponseEntity<OrderDTOListApiResource> getAllOrders();
+    ResponseEntity<OrderDTOAllApiResource> getAllOrders(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder, String search, String status);
 
     @Operation(tags = "Order", summary = "Get orders by status")
     @ApiResponses({
@@ -381,6 +387,173 @@ public interface OrderAPI {
                     })
     })
     ResponseEntity<OrderDTOApiResource> updateOrderStatus(@PathVariable ObjectId orderId, @Valid @RequestBody OrderStatusUpdateRequest request);
+
+    @Operation(tags = "Order", summary = "Adjust order pricing (admin)")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Order pricing adjusted",
+                    content = {
+                            @Content(schema = @Schema(implementation = OrderDTOApiResource.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid adjustment (e.g. negative total, or order cancelled/delivered)",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Authorisation invalid",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Order not found",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Order has been removed and cannot be modified",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    })
+    })
+    ResponseEntity<OrderDTOApiResource> adjustOrderPricing(@PathVariable ObjectId orderId, @Valid @RequestBody OrderPricingUpdateRequest request);
+
+    @Operation(tags = "Order", summary = "Soft-delete stale cancelled orders (admin)")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Stale orders soft-deleted",
+                    content = {
+                            @Content(schema = @Schema(implementation = ApiResource.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid olderThanDays",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Authorisation invalid",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    })
+    })
+    ResponseEntity<ApiResource> deleteStaleOrders(int olderThanDays);
+
+    @Operation(tags = "Order", summary = "Rebook (clone) an existing order (admin)")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Order rebooked",
+                    content = {
+                            @Content(schema = @Schema(implementation = OrderDTOApiResource.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Order has no items, a product is unavailable, or insufficient stock",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Authorisation invalid",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Order not found",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    })
+    })
+    ResponseEntity<OrderDTOApiResource> rebookOrder(@PathVariable ObjectId orderId);
+
+    @Operation(tags = "Order", summary = "Initiate a refund against an order (admin)")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Refund initiated",
+                    content = {
+                            @Content(schema = @Schema(implementation = RefundApiResource.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Order cancelled/already refunded, or amount exceeds the refundable balance",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Authorisation invalid",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Order not found",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    })
+    })
+    ResponseEntity<RefundApiResource> initiateRefund(@PathVariable ObjectId orderId, @Valid @RequestBody RefundRequest request);
+
+    @Operation(tags = "Order", summary = "Get an order's refund history (admin)")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Refund history retrieved",
+                    content = {
+                            @Content(schema = @Schema(implementation = RefundDTOListApiResource.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Authorisation invalid",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Order not found",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    })
+    })
+    ResponseEntity<RefundDTOListApiResource> getRefunds(@PathVariable ObjectId orderId);
 
     @Operation(tags = "Order", summary = "Get order statistics")
     @ApiResponses({

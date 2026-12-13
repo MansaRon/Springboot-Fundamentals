@@ -125,13 +125,13 @@
 
 #### 14. Advanced Analytics Dashboard 👑
 - [x] Order counts by status (`/order/admin/statistics`)
-- [ ] 👑 Sales charts (daily, weekly, monthly)
-- [ ] 👑 Revenue tracking
-- [ ] 👑 Top selling products
-- [ ] 👑 Customer analytics
-- [ ] 👑 Conversion rate tracking
+- [x] 👑 Sales charts — **daily** trend done (`salesByDay`); weekly/monthly buckets outstanding
+- [x] 👑 Revenue tracking (`totalRevenue`, `averageOrderValue`)
+- [x] 👑 Top selling products (`topSellingProducts`, top 5)
+- [x] 👑 Customer analytics — distinct `totalCustomers` done; richer per-customer analytics outstanding
+- [ ] 👑 Conversion rate tracking (needs cart/checkout data)
 - **Tech:** Chart.js or similar
-- **Status:** Basic status-count statistics exist; revenue, trends, top-sellers and customer analytics outstanding. Entirely admin-facing.
+- **Status:** Expanded in PR 8 (revenue, AOV, top-sellers, distinct customers, daily trend). Remaining: weekly/monthly buckets, per-customer analytics, conversion rate.
 
 ---
 
@@ -159,27 +159,41 @@ One PR per item, against `feat/admin`, in this order.
 
 #### Tier 1 — standalone, low effort (unblocks frontend lists)
 
-- [ ] **PR 1 · `GET /admin/users`** — admin user-listing endpoint (none exists today).
-      New `UserListDTO` (exclude password/OTP), `UserService.getAllUsers(...)`, ADMIN-only
-      controller route. Paginate from the start.
+- [x] **PR 1 · `GET /admin/users`** — ✅ **done & merged** (`feat/admin-user-list`). Paginated,
+      ADMIN-only `GET /api/v1/admin/users` via new `AdminUserAPI`/`AdminUserAPIImpl`,
+      `UserListDTO` (no password/token/OTP), `GetAllUsersDTO` wrapper, `UserService.getAllUsers(...)`.
+      Returns an empty page (not 400) when no users.
       *Depends on:* nothing.
-- [ ] **PR 2 · Paginate admin order list** *(modify existing)* — add `Pageable` to
-      `GET /order/admin/all` + `OrderService.getAllOrders`. Copy the existing product
-      pagination pattern (`CustomProductRepository`). Optionally alias route to `/admin/orders`.
+- [x] **PR 2 · Paginate admin order list** — ✅ **done & merged** (`feat/PR-2/order-admin-all`).
+      `GET /order/admin/all` now takes `pageNumber/pageSize/sortBy/sortOrder` and returns
+      `OrderDTOAllApiResource` (`GetAllOrdersDTO` wrapper). Default sort `totalAmount` (a real field).
+      ⚠️ Response shape changed: data is now `{ orders: [...], pageNo, ... }` — frontend reads `data.orders`.
       *Depends on:* nothing. Establishes the pagination pattern reused later.
-- [ ] **PR 3 · `POST /admin/users/:id/reset-password`** — admin-triggered reset by `userId`.
-      New `UserService.adminResetPassword(...)` + `EmailService.sendPasswordResetEmail(...)`.
-      *Note:* existing `POST /auth/update-password` is self-service and requires the current
-      password; the admin flow must reset without it.
+- [x] **PR 3 · `POST /admin/users/:id/reset-password`** — ✅ **done** (`feat/PR-3/admin-reset-password`).
+      ADMIN-only `POST /api/v1/admin/users/{id}/reset-password` on `AdminUserAPIImpl`;
+      `UserService.adminResetPassword(userId)` generates a policy-compliant temp password and
+      emails it via new `EmailService.sendPasswordResetEmail(...)` (+ `password-reset.html`).
+      Rejects users still `AWAITING_CONFIRMATION`.
+      **Hardened flow:** (1) **force-change** — sets `User.mustChangePassword`; login returns the flag
+      and self-service `update-password` clears it; (2) **no lockout** — the email is sent *synchronously
+      before* the password is persisted, so a mail failure aborts with 503 and leaves the old password intact;
+      (3) **expiry** — `User.passwordResetAt` + `app.security.temp-password-ttl-hours` (default 24) causes
+      login to reject an expired temp password.
+      *Note:* distinct from the self-service `POST /auth/update-password` (which needs the current password).
       *Depends on:* nothing (reuses existing `EmailService`).
 
 #### Tier 2 — small model/logic additions, reuse existing flows
 
-- [ ] **PR 4 · Review moderation** — admin hide/remove/approve **any** review
-      (distinct from the existing owner-scoped review CRUD). Add a `hidden`/`status` field to
-      the `Rating` model, filter it in `getProductReviews`, add ADMIN routes.
+- [x] **PR 4 · Review moderation** — ✅ **done** (`feat/PR-4/review-moderation`).
+      Added `Rating.hidden` (+ `RatingDTO.hidden`); public `getProductReviews` now filters hidden
+      reviews out. New ADMIN-only `AdminReviewAPI`/`AdminReviewAPIImpl` under
+      `api/v1/admin/products/{productId}/reviews`: `GET` (all, incl. hidden),
+      `PATCH /{userId}/hide`, `PATCH /{userId}/approve`, `DELETE /{userId}`.
+      Service gained `getAllProductReviews` + `setReviewVisibility` (cache-evicting).
       *Depends on:* Rating model change.
-- [ ] **PR 5 · `GET /admin/categories` (+ CRUD)** — managed category resource.
+      *Note:* the pre-existing owner-scoped `/products/{productId}/reviews/{userId}` routes are
+      `USER||ADMIN` but don't verify the caller owns the review — a separate authz gap worth a follow-up.
+- [x] **PR 5 · `GET /admin/categories` (+ CRUD)** — managed category resource.
       Categories are currently a hardcoded `enum Category`, not a managed resource.
       **Decide first:** (a) reuse the lookup pattern (`AdminLookupAPI`:
       `POST|PUT|DELETE /admin/lookup`) — low effort; or (b) new `Category` collection + migrate
@@ -188,28 +202,85 @@ One PR per item, against `feat/admin`, in this order.
 
 #### Tier 3 — touches order money/state logic
 
-- [ ] **PR 6 · `PATCH /admin/orders/:id/pricing`** — admin price-adjustment on an order
-      (only `PUT /order/{orderId}/status` exists today). Recalculate subtotal/total, record the
-      adjustment, notify customer. Resolve the "price validation mismatch" tech-debt here.
+- [x] **PR 6 · Order price adjustment** — ✅ **done** (`feat/PR-6/order-pricing`).
+      ADMIN-only `PATCH /api/v1/order/{orderId}/pricing` (`OrderPricingUpdateRequest`:
+      optional `discount`/`shippingCost` + required `reason`). `OrderService.adjustOrderPricing`
+      recomputes the total using the canonical checkout formula `(subtotal − discount) + tax + shipping`
+      (via `ValueUtil.round`), appends a `statusHistory` entry (`updatedBy="ADMIN"`), and emails the
+      customer (`EmailService.sendOrderPriceAdjustmentEmail` + `order-price-adjustment.html`).
+      Rejects CANCELLED/DELIVERED orders and any adjustment that would make the total negative.
+      **Also:** PR-5 cleanup — deleted the dead `model/Category.java` enum.
+      *Frontend alignment:* path is `/order/{orderId}/pricing` (consistent with `/order/{orderId}/status`),
+      not `/admin/orders/:id/pricing`.
+      *Note:* null `discount`/`shippingCost` leaves the existing amount; an explicit `0` clears it.
       *Depends on:* order totals logic.
-- [ ] **PR 7 · `DELETE /admin/orders/stale`** — bulk delete of stale orders
-      (no order-delete of any kind exists today). Define "stale" (e.g. `PENDING` older than N days).
-      *Prerequisite:* implement **soft-delete** first (hard `deleteMany` risks referential integrity).
-      *Depends on:* soft-delete decision.
+- [x] **PR 7 · Soft-delete stale orders** — ✅ **done** (`feat/PR-7/stale-orders`).
+      **Decisions:** soft-delete (not hard); stale = **CANCELLED** orders created before a caller-supplied
+      cutoff. ADMIN-only `DELETE /api/v1/order/admin/stale?olderThanDays=30` →
+      `OrderService.deleteStaleOrders(olderThanDays)` marks matches `deleted=true` + `deletedAt`
+      (via `findByOrderStatusAndDeletedFalseAndCreatedAtBefore`) and returns the count; rejects
+      negative `olderThanDays`.
+      **Soft-delete infra:** added `Order.deleted`/`deletedAt`; **every order read path now excludes
+      deleted** — all `OrderRepository` reads switched to `…AndDeletedFalse` variants (by-id, by-number,
+      user orders, by-status, admin paginated list, stats counts). Dropped three unused repo methods.
+      *Frontend alignment:* path is `/order/admin/stale` (consistent with the other order routes),
+      not `/admin/orders/stale`.
+      *Note:* soft-delete is **orders-only** for now; extending the pattern to Products/Users is
+      tech-debt #3. PENDING orders are intentionally out of scope (would need inventory restore).
+      *Depends on:* soft-delete decision (made here).
 
 #### Tier 4 — aggregation-heavy / most integrated (do last)
 
-- [ ] **PR 8 · `GET /admin/stats`** *(expand existing)* — dedicated aggregation endpoint.
-      `GET /order/admin/statistics` returns status counts only; needs revenue, sales trends,
-      top-sellers, and user/customer metrics via MongoDB aggregation.
+- [x] **PR 8 · Expanded order statistics** — ✅ **done** (`feat/PR-8/statistics`).
+      Moved stats out of the controller into `OrderService.getOrderStatistics()`. `GET /order/admin/statistics`
+      now returns, over non-deleted orders: all 7 status counts (incl. the previously-missing **REFUNDED**),
+      `totalRevenue` + `averageOrderValue` (over CONFIRMED/PROCESSING/SHIPPED/DELIVERED only),
+      `totalCustomers` (distinct), `topSellingProducts` (top 5 by qty, new `TopProductDTO`), and
+      `salesByDay` (daily trend, new `DailySalesDTO`).
+      **Edge cases:** empty data → all-zero/empty (no div-by-zero on AOV); null status / null `customerInfo` /
+      null `orderItems` / null product (deleted) all skipped; currency rounded via `ValueUtil.round`;
+      soft-deleted orders excluded.
+      *Note:* computed in Java from a single `findByDeletedFalse()` fetch (simple + fully unit-tested);
+      move to Mongo aggregation pipelines if order volume grows. **Conversion rate** (cart→order) still
+      outstanding — needs checkout/cart data.
+      *Frontend:* path unchanged, `GET /order/admin/statistics`; response gains the new fields.
       *Depends on:* orders (exist); more accurate after PR 6.
-- [ ] **PR 9 · `POST /admin/orders/:id/rebook`** — rebook/clone an existing order:
-      new checkout/order, re-validate inventory, re-price at current prices, new order number,
-      `PENDING` status, confirmation email.
-      *Depends on:* order-creation internals, inventory, pricing (PR 6), email flow. Build last.
+- [x] **PR 9 · Rebook (clone) an order** — ✅ **done** (`feat/PR-9/orders-rebook`).
+      ADMIN-only `POST /api/v1/order/{orderId}/rebook` → `OrderService.rebookOrder(orderId)`: clones the
+      original's items/addresses/shipping/payment-method into a **new `PENDING` order** with a fresh
+      order number; **re-prices every line at the product's current price** (recomputes subtotal/tax/total),
+      resets discount to 0, records a `statusHistory` entry ("Rebooked from order …"), and sends the
+      order-confirmation email.
+      **Inventory:** re-validates + reserves stock via `inventoryService.reduceInventory` **before** saving,
+      so an out-of-stock item aborts (400) without leaving an orphan order.
+      **Edge cases:** 404 if the order doesn't exist (or is soft-deleted); 400 if it has no items or a line's
+      product is no longer available (null DBRef); inventory shortfall propagates as 400 with no order created.
+      *Frontend alignment:* path is `/order/{orderId}/rebook` (consistent with sibling order routes),
+      not `/admin/orders/:id/rebook`.
+      *Depends on:* order-creation internals, inventory, pricing (PR 6), email flow.
 
 **Cross-cutting prerequisites:** the pagination pattern (PR 2 — reused by PR 1 & PR 8) and the
 soft-delete decision (gates PR 7, makes PR 9's cancel/restore safer).
+
+### Follow-ups / known gaps (surfaced during the admin build)
+
+Deferred items flagged while building PRs 1–9 — none block the admin feature, but worth tracking:
+
+- [ ] **Review ownership authz** (from PR 4) — the owner-scoped
+      `POST|PATCH|DELETE /products/{productId}/reviews/{userId}` routes are `USER||ADMIN` but never
+      verify the caller actually owns `{userId}`, so any user can edit/delete another user's review.
+      Enforce `#userId == authentication.principal.id` (admins exempt).
+- [ ] **Conversion-rate analytics** (from PR 8) — needs cart/checkout data (orders ÷ checkouts);
+      the only `GET /order/admin/statistics` metric still outstanding.
+- [ ] **Weekly/monthly sales buckets + per-customer analytics** (from PR 8) — only the daily
+      `salesByDay` trend and a distinct `totalCustomers` count exist today.
+- [ ] **Stats via Mongo aggregation** (from PR 8) — statistics are computed in Java from a single
+      `findByDeletedFalse()` fetch; move to aggregation pipelines if order volume grows.
+- [ ] **Extend soft-delete to Products/Users** (tech-debt #3) — PR 7 added soft-delete for **orders only**.
+- [ ] **Route-naming alignment** — several admin endpoints live under existing controllers rather than the
+      frontend-contract paths: `/order/admin/all` (not `/admin/orders`), `/order/{id}/pricing`,
+      `/order/{id}/rebook`, `/order/admin/stale`, `/order/admin/statistics`, and categories under
+      `/admin/lookup/CATEGORY`. Either the FE aligns to these or we add thin aliases.
 
 ---
 

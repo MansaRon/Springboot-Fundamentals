@@ -48,6 +48,7 @@ class OTPAPIImplTest {
     @MockBean private JwtTokenProvider jwtTokenProvider;
     @MockBean private CustomUserDetailsService customUserDetailsService;
     @MockBean private LookupService lookupService;
+    @MockBean private CouponService couponService;
     // @MockBean private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     private OTPResponseDTO generateResponseDTO;

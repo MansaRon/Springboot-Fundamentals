@@ -1,12 +1,14 @@
 package co.za.ecommerce.mapper;
 
 import co.za.ecommerce.dto.order.*;
+import co.za.ecommerce.model.Product;
 import co.za.ecommerce.model.User;
 import co.za.ecommerce.model.order.Address;
 import co.za.ecommerce.model.order.Order;
 import co.za.ecommerce.model.order.OrderItems;
 import co.za.ecommerce.model.order.OrderStatusHistory;
 import co.za.ecommerce.model.order.PaymentDetails;
+import co.za.ecommerce.model.order.Refund;
 import co.za.ecommerce.utils.DateUtil;
 
 import java.util.List;
@@ -40,6 +42,9 @@ public class OrderMapper {
         dto.setOrderNumber(order.getOrderNumber());
         dto.setShippedDate(order.getShippedDate());
         dto.setStatusHistory(toStatusHistoryDTOList(order.getStatusHistory()));
+        dto.setRefunds(toRefundDTOList(order.getRefunds()));
+        dto.setDeleted(order.isDeleted());
+        dto.setDeletedAt(order.getDeletedAt());
 
         return dto;
     }
@@ -70,6 +75,23 @@ public class OrderMapper {
                 .timestamp(entry.getTimestamp())
                 .notes(entry.getNotes())
                 .updatedBy(entry.getUpdatedBy())
+                .build();
+    }
+
+    public static List<RefundDTO> toRefundDTOList(List<Refund> refunds) {
+        if (refunds == null) return List.of();
+        return refunds.stream().map(OrderMapper::toRefundDTO).collect(Collectors.toList());
+    }
+
+    private static RefundDTO toRefundDTO(Refund refund) {
+        if (refund == null) return null;
+        return RefundDTO.builder()
+                .id(refund.getId() != null ? refund.getId().toHexString() : null)
+                .amount(refund.getAmount())
+                .reason(refund.getReason())
+                .status(refund.getStatus() != null ? refund.getStatus().name() : null)
+                .createdAt(refund.getCreatedAt())
+                .processedBy(refund.getProcessedBy())
                 .build();
     }
 
@@ -106,14 +128,24 @@ public class OrderMapper {
         dto.setId(orderItems.getId() != null ? orderItems.getId().toHexString() : null);
         dto.setCreatedAt(orderItems.getCreatedAt());
         dto.setUpdatedAt(orderItems.getUpdatedAt());
-        dto.setProductTitle(orderItems.getProduct().getTitle());
-        dto.setImageUrls(orderItems.getProduct().getImageUrls());
+        // Prefer the snapshot captured on the item at order time; fall back to the live
+        // product (a @DBRef) for older orders that predate the snapshot. A deleted product
+        // resolves to null, so a snapshot-less item shows a placeholder.
+        Product product = orderItems.getProduct();
+        String title = orderItems.getProductTitle() != null
+                ? orderItems.getProductTitle()
+                : (product != null ? product.getTitle() : "[Deleted product]");
+        List<String> images = orderItems.getImageUrls() != null
+                ? orderItems.getImageUrls()
+                : (product != null ? product.getImageUrls() : null);
+        dto.setProductTitle(title);
+        dto.setImageUrls(images);
+        dto.setProductId(product != null && product.getId() != null ? product.getId().toHexString() : null);
         dto.setQuantity(orderItems.getQuantity());
         dto.setUnitPrice(orderItems.getUnitPrice());
         dto.setTotalPrice(orderItems.getTotalPrice());
         dto.setDiscount(orderItems.getDiscount());
         dto.setTax(orderItems.getTax());
-        dto.setProductId(String.valueOf(orderItems.getProduct().getId()));
 
         return dto;
     }

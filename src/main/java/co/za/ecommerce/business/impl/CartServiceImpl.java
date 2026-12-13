@@ -187,6 +187,9 @@ public class CartServiceImpl implements CartService {
     private static CartDTO emptyCart() {
         return CartDTO.builder()
                 .cartItems(new ArrayList<>())
+                .subtotal(0.0)
+                .tax(0.0)
+                .total(0.0)
                 .totalPrice(0.0)
                 .build();
     }

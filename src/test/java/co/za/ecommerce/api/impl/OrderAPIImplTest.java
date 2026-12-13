@@ -1,9 +1,13 @@
 package co.za.ecommerce.api.impl;
 
 import co.za.ecommerce.business.*;
+import co.za.ecommerce.dto.order.DailySalesDTO;
+import co.za.ecommerce.dto.order.GetAllOrdersDTO;
 import co.za.ecommerce.dto.order.OrderDTO;
+import co.za.ecommerce.dto.order.OrderStatisticsDTO;
 import co.za.ecommerce.dto.order.OrderStatusHistoryDTO;
 import co.za.ecommerce.dto.order.OrderTrackingDTO;
+import co.za.ecommerce.dto.order.TopProductDTO;
 import co.za.ecommerce.exception.GlobalExceptionHandler;
 import co.za.ecommerce.exception.OrderException;
 import co.za.ecommerce.mapper.ObjectMapper;
@@ -53,6 +57,7 @@ class OrderAPIImplTest {
     @MockBean private JwtTokenProvider jwtTokenProvider;
     @MockBean private CustomUserDetailsService customUserDetailsService;
     @MockBean private LookupService lookupService;
+    @MockBean private CouponService couponService;
 
     private static final String ORDER_ID     = "507f1f77bcf86cd799439011";
     private static final String USER_ID      = "507f1f77bcf86cd799439022";
@@ -85,7 +90,7 @@ class OrderAPIImplTest {
     // ADMIN-only endpoint. Ownership-scoped single-order fetch for a regular user is
     // covered by GET /{customerId}/{orderId} (see GetOrderByIdAndCustomerId below).
     @Nested
-    @DisplayName("GET /api/v1/order/{orderId}")
+    @DisplayName("GET /api/v1/order/admin/{orderId}")
     class GetOrderById {
 
         @Test
@@ -93,7 +98,7 @@ class OrderAPIImplTest {
         void shouldReturn200WithOrderWhenIdExists() throws Exception {
             when(orderService.getOrderById(eq(new ObjectId(ORDER_ID)))).thenReturn(orderDTO);
 
-            mockMvc.perform(get("/api/v1/order/{orderId}", ORDER_ID))
+            mockMvc.perform(get("/api/v1/order/admin/{orderId}", ORDER_ID))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.statusCode").value(200))
                     .andExpect(jsonPath("$.message").value("Order retrieved successfully."))
@@ -108,7 +113,7 @@ class OrderAPIImplTest {
         void shouldPassCorrectOrderIdToService() throws Exception {
             when(orderService.getOrderById(any())).thenReturn(orderDTO);
 
-            mockMvc.perform(get("/api/v1/order/{orderId}", ORDER_ID)).andExpect(status().isOk());
+            mockMvc.perform(get("/api/v1/order/admin/{orderId}", ORDER_ID)).andExpect(status().isOk());
 
             verify(orderService).getOrderById(eq(new ObjectId(ORDER_ID)));
         }
@@ -229,25 +234,43 @@ class OrderAPIImplTest {
         @Test
         @DisplayName("shouldReturn200WithAllOrdersWhenOrdersExist")
         void shouldReturn200WithAllOrdersWhenOrdersExist() throws Exception {
-            when(orderService.getAllOrders()).thenReturn(List.of(orderDTO, orderDTO2));
+            GetAllOrdersDTO page = GetAllOrdersDTO.builder()
+                    .orders(List.of(orderDTO, orderDTO2))
+                    .pageNo(0)
+                    .pageSize(10)
+                    .totalElements(2)
+                    .totalPages(1)
+                    .last(true)
+                    .build();
+            when(orderService.getAllOrders(anyInt(), anyInt(), anyString(), anyString(), any(), any())).thenReturn(page);
 
             mockMvc.perform(get("/api/v1/order/admin/all"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.statusCode").value(200))
                     .andExpect(jsonPath("$.message").value("Retrieved 2 total orders."))
-                    .andExpect(jsonPath("$.data").isArray())
-                    .andExpect(jsonPath("$.data.length()").value(2));
+                    .andExpect(jsonPath("$.data.orders").isArray())
+                    .andExpect(jsonPath("$.data.orders.length()").value(2))
+                    .andExpect(jsonPath("$.data.totalElements").value(2))
+                    .andExpect(jsonPath("$.data.last").value(true));
         }
 
         @Test
         @DisplayName("shouldReturn200WithEmptyListWhenNoOrdersExist")
         void shouldReturn200WithEmptyListWhenNoOrdersExist() throws Exception {
-            when(orderService.getAllOrders()).thenReturn(List.of());
+            GetAllOrdersDTO page = GetAllOrdersDTO.builder()
+                    .orders(List.of())
+                    .pageNo(0)
+                    .pageSize(10)
+                    .totalElements(0)
+                    .totalPages(0)
+                    .last(true)
+                    .build();
+            when(orderService.getAllOrders(anyInt(), anyInt(), anyString(), anyString(), any(), any())).thenReturn(page);
 
             mockMvc.perform(get("/api/v1/order/admin/all"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.message").value("Retrieved 0 total orders."))
-                    .andExpect(jsonPath("$.data").isEmpty());
+                    .andExpect(jsonPath("$.data.orders").isEmpty());
         }
     }
 
@@ -269,7 +292,7 @@ class OrderAPIImplTest {
     }
 
     @Nested
-    @DisplayName("PUT /api/v1/order/{orderId}/status")
+    @DisplayName("PATCH /api/v1/order/admin/{orderId}/status")
     class UpdateOrderStatus {
 
         @Test
@@ -288,7 +311,7 @@ class OrderAPIImplTest {
                     eq("Order picked and packed.")))
                     .thenReturn(updatedOrder);
 
-            mockMvc.perform(put("/api/v1/order/{orderId}/status", ORDER_ID)
+            mockMvc.perform(patch("/api/v1/order/admin/{orderId}/status", ORDER_ID)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {
@@ -311,7 +334,7 @@ class OrderAPIImplTest {
                     isNull()))
                     .thenReturn(orderDTO);
 
-            mockMvc.perform(put("/api/v1/order/{orderId}/status", ORDER_ID)
+            mockMvc.perform(patch("/api/v1/order/admin/{orderId}/status", ORDER_ID)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {
@@ -323,51 +346,151 @@ class OrderAPIImplTest {
     }
 
     @Nested
+    @DisplayName("PATCH /api/v1/order/admin/{orderId}/pricing")
+    class AdjustOrderPricing {
+
+        @Test
+        @DisplayName("shouldReturn200WithAdjustedOrder")
+        void shouldReturn200WithAdjustedOrder() throws Exception {
+            OrderDTO adjusted = OrderDTO.builder()
+                    .id(ORDER_ID)
+                    .orderNumber(ORDER_NUMBER)
+                    .orderStatus(OrderStatus.CONFIRMED.name())
+                    .discount(20.0)
+                    .totalAmount(144.98)
+                    .build();
+
+            when(orderService.adjustOrderPricing(
+                    eq(new ObjectId(ORDER_ID)),
+                    eq(20.0),
+                    isNull(),
+                    eq("Goodwill discount")))
+                    .thenReturn(adjusted);
+
+            mockMvc.perform(patch("/api/v1/order/admin/{orderId}/pricing", ORDER_ID)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "discount": 20.0,
+                                      "reason": "Goodwill discount"
+                                    }
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.statusCode").value(200))
+                    .andExpect(jsonPath("$.message").value("Order pricing adjusted."))
+                    .andExpect(jsonPath("$.data.totalAmount").value(144.98));
+        }
+
+        @Test
+        @DisplayName("shouldReturn400WhenReasonMissing")
+        void shouldReturn400WhenReasonMissing() throws Exception {
+            mockMvc.perform(patch("/api/v1/order/admin/{orderId}/pricing", ORDER_ID)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "discount": 20.0
+                                    }
+                                    """))
+                    .andExpect(status().isBadRequest());
+
+            verify(orderService, never()).adjustOrderPricing(any(), any(), any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /api/v1/order/admin/{orderId}/rebook")
+    class RebookOrder {
+
+        @Test
+        @DisplayName("shouldReturn200WithRebookedOrder")
+        void shouldReturn200WithRebookedOrder() throws Exception {
+            OrderDTO rebooked = OrderDTO.builder()
+                    .id(ORDER_ID)
+                    .orderNumber("ORD-20261111-NEW123")
+                    .orderStatus(OrderStatus.PENDING.name())
+                    .totalAmount(280.0)
+                    .build();
+            when(orderService.rebookOrder(eq(new ObjectId(ORDER_ID)))).thenReturn(rebooked);
+
+            mockMvc.perform(post("/api/v1/order/admin/{orderId}/rebook", ORDER_ID))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.statusCode").value(200))
+                    .andExpect(jsonPath("$.message").value("Order rebooked."))
+                    .andExpect(jsonPath("$.data.orderStatus").value("PENDING"))
+                    .andExpect(jsonPath("$.data.totalAmount").value(280.0));
+        }
+    }
+
+    @Nested
+    @DisplayName("DELETE /api/v1/order/admin/stale")
+    class DeleteStaleOrders {
+
+        @Test
+        @DisplayName("shouldReturn200WithDeletedCount")
+        void shouldReturn200WithDeletedCount() throws Exception {
+            when(orderService.deleteStaleOrders(30)).thenReturn(5);
+
+            mockMvc.perform(delete("/api/v1/order/admin/stale").param("olderThanDays", "30"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.statusCode").value(200))
+                    .andExpect(jsonPath("$.message").value("Soft-deleted 5 stale order(s)."));
+        }
+
+        @Test
+        @DisplayName("shouldDefaultTo30DaysWhenParamOmitted")
+        void shouldDefaultTo30DaysWhenParamOmitted() throws Exception {
+            when(orderService.deleteStaleOrders(30)).thenReturn(0);
+
+            mockMvc.perform(delete("/api/v1/order/admin/stale"))
+                    .andExpect(status().isOk());
+
+            verify(orderService).deleteStaleOrders(30);
+        }
+    }
+
+    @Nested
     @DisplayName("GET /api/v1/order/admin/statistics")
     class GetOrderStatistics {
 
         @Test
-        @DisplayName("shouldReturn200WithCorrectStatisticsWhenOrdersExist")
-        void shouldReturn200WithCorrectStatisticsWhenOrdersExist() throws Exception {
-            // Stub each service call the statistics endpoint makes
-            when(orderService.getAllOrders()).thenReturn(List.of(orderDTO, orderDTO2));
-            when(orderService.getOrdersByStatus(eq(OrderStatus.PENDING)))
-                    .thenReturn(List.of(orderDTO2));
-            when(orderService.getOrdersByStatus(eq(OrderStatus.CONFIRMED)))
-                    .thenReturn(List.of(orderDTO));
-            when(orderService.getOrdersByStatus(eq(OrderStatus.PROCESSING)))
-                    .thenReturn(List.of());
-            when(orderService.getOrdersByStatus(eq(OrderStatus.SHIPPED)))
-                    .thenReturn(List.of());
-            when(orderService.getOrdersByStatus(eq(OrderStatus.DELIVERED)))
-                    .thenReturn(List.of());
-            when(orderService.getOrdersByStatus(eq(OrderStatus.CANCELLED)))
-                    .thenReturn(List.of());
+        @DisplayName("shouldReturn200WithStatisticsFromService")
+        void shouldReturn200WithStatisticsFromService() throws Exception {
+            OrderStatisticsDTO stats = OrderStatisticsDTO.builder()
+                    .totalOrders(2)
+                    .pendingOrders(1)
+                    .confirmedOrders(1)
+                    .refundedOrders(0)
+                    .totalRevenue(164.98)
+                    .averageOrderValue(164.98)
+                    .totalCustomers(2)
+                    .topSellingProducts(List.of(
+                            TopProductDTO.builder().productId("p1").title("Hoodie").quantitySold(3).revenue(150.0).build()))
+                    .salesByDay(List.of(
+                            DailySalesDTO.builder().date("2026-11-09").orderCount(2).revenue(164.98).build()))
+                    .build();
+            when(orderService.getOrderStatistics()).thenReturn(stats);
 
             mockMvc.perform(get("/api/v1/order/admin/statistics"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.statusCode").value(200))
                     .andExpect(jsonPath("$.message").value("Order statistics retrieved."))
                     .andExpect(jsonPath("$.data.totalOrders").value(2))
-                    .andExpect(jsonPath("$.data.pendingOrders").value(1))
-                    .andExpect(jsonPath("$.data.confirmedOrders").value(1))
-                    .andExpect(jsonPath("$.data.processingOrders").value(0))
-                    .andExpect(jsonPath("$.data.shippedOrders").value(0))
-                    .andExpect(jsonPath("$.data.deliveredOrders").value(0))
-                    .andExpect(jsonPath("$.data.cancelledOrders").value(0));
+                    .andExpect(jsonPath("$.data.totalRevenue").value(164.98))
+                    .andExpect(jsonPath("$.data.averageOrderValue").value(164.98))
+                    .andExpect(jsonPath("$.data.totalCustomers").value(2))
+                    .andExpect(jsonPath("$.data.topSellingProducts[0].productId").value("p1"))
+                    .andExpect(jsonPath("$.data.salesByDay[0].date").value("2026-11-09"));
         }
 
         @Test
         @DisplayName("shouldReturn200WithAllZerosWhenNoOrdersExist")
         void shouldReturn200WithAllZerosWhenNoOrdersExist() throws Exception {
-            when(orderService.getAllOrders()).thenReturn(List.of());
-            when(orderService.getOrdersByStatus(any())).thenReturn(List.of());
+            when(orderService.getOrderStatistics()).thenReturn(OrderStatisticsDTO.builder().build());
 
             mockMvc.perform(get("/api/v1/order/admin/statistics"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.totalOrders").value(0))
-                    .andExpect(jsonPath("$.data.pendingOrders").value(0))
-                    .andExpect(jsonPath("$.data.confirmedOrders").value(0));
+                    .andExpect(jsonPath("$.data.totalRevenue").value(0.0));
         }
     }
 
