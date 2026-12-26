@@ -15,6 +15,20 @@ import java.util.List;
 @AllArgsConstructor
 public class CartDTO {
     private List<CartItemsDTO> cartItems;
-    // TODO add in the tax variable here so the overall object reflects what's on the UI
+
+    /** Pre-tax goods total (sum of each item's price × quantity). */
+    private double subtotal;
+
+    /** Total VAT across all items. */
+    private double tax;
+
+    /** Amount payable: subtotal − discount + tax. */
+    private double total;
+
+    /**
+     * @deprecated Misnamed — holds the pre-tax {@link #subtotal}, not the payable total.
+     * Retained for backwards compatibility; use {@link #subtotal}/{@link #tax}/{@link #total}.
+     */
+    @Deprecated
     private double totalPrice;
 }

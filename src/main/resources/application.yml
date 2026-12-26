@@ -8,6 +8,11 @@ spring:
     import: optional:file:env.properties
   application:
     name: ecommerce backend
+  servlet:
+    multipart:
+      # Per-image cap; request-size kept at Spring's 10MB default (covers multi-image uploads).
+      max-file-size: 2MB
+      max-request-size: 10MB
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT}

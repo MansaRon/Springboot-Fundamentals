@@ -49,6 +49,7 @@ class UserApIImplTest {
     @MockBean private JwtTokenProvider jwtTokenProvider;
     @MockBean private CustomUserDetailsService customUserDetailsService;
     @MockBean private LookupService lookupService;
+    @MockBean private CouponService couponService;
     @MockBean private WishlistService wishlistService;
     @MockBean private ModelMapper modelMapper;
 

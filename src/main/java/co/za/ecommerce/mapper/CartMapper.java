@@ -6,7 +6,9 @@ import co.za.ecommerce.dto.product.ProductDTO;
 import co.za.ecommerce.model.Cart;
 import co.za.ecommerce.model.CartItems;
 import co.za.ecommerce.model.Product;
+import co.za.ecommerce.utils.ValueUtil;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 import static java.time.LocalDateTime.now;
@@ -16,13 +18,21 @@ public class CartMapper {
     public static CartDTO toDTO(Cart cart) {
         if (cart == null) return null;
         CartDTO dto = new CartDTO();
-        if (cart.getCartItems() != null) {
-            dto.setCartItems(cart.getCartItems()
-                    .stream()
-                    .map(CartMapper::toCartItemsDTO)
-                    .collect(Collectors.toList()));
-        }
-        dto.setTotalPrice(cart.getTotalPrice());
+
+        List<CartItems> items = cart.getCartItems() != null ? cart.getCartItems() : List.of();
+        dto.setCartItems(items.stream().map(CartMapper::toCartItemsDTO).collect(Collectors.toList()));
+
+        // Cart-level money breakdown so the frontend reads it directly (no client-side derivation).
+        double subtotal = items.stream().mapToDouble(CartItems::getProductPrice).sum();
+        double discount = items.stream().mapToDouble(CartItems::getDiscount).sum();
+        double tax = items.stream().mapToDouble(CartItems::getTax).sum();
+        double total = (subtotal - discount) + tax;
+
+        dto.setSubtotal(ValueUtil.round(subtotal, 2));
+        dto.setTax(ValueUtil.round(tax, 2));
+        dto.setTotal(ValueUtil.round(total, 2));
+        // Deprecated alias — equals subtotal, kept for backwards compatibility.
+        dto.setTotalPrice(ValueUtil.round(subtotal, 2));
         return dto;
     }
 

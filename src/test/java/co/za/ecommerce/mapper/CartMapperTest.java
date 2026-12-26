@@ -57,7 +57,31 @@ class CartMapperTest {
             CartDTO dto = CartMapper.toDTO(cart);
 
             assertThat(dto).isNotNull();
-            assertThat(dto.getCartItems()).isNull();
+            assertThat(dto.getCartItems()).isEmpty();
+            assertThat(dto.getSubtotal()).isZero();
+            assertThat(dto.getTax()).isZero();
+            assertThat(dto.getTotal()).isZero();
+        }
+
+        @Test
+        @DisplayName("shouldComputeSubtotalTaxAndTotalFromItems")
+        void shouldComputeSubtotalTaxAndTotalFromItems() {
+            User user = TestDataBuilder.buildUser();
+            Cart cart = TestDataBuilder.buildEmptyCart(user);
+            Product product = TestDataBuilder.buildProduct();
+            // Two items: productPrice 8380 (tax 1257) and 2998 (tax 449.70).
+            CartItems a = new CartItems();
+            a.setProduct(product); a.setQuantity(4); a.setProductPrice(8380.0); a.setTax(1257.0); a.setDiscount(0);
+            CartItems b = new CartItems();
+            b.setProduct(product); b.setQuantity(2); b.setProductPrice(2998.0); b.setTax(449.70); b.setDiscount(0);
+            cart.setCartItems(List.of(a, b));
+
+            CartDTO dto = CartMapper.toDTO(cart);
+
+            assertThat(dto.getSubtotal()).isEqualTo(11378.0);
+            assertThat(dto.getTax()).isEqualTo(1706.70);
+            assertThat(dto.getTotal()).isEqualTo(13084.70);
+            assertThat(dto.getTotalPrice()).isEqualTo(11378.0); // deprecated alias == subtotal
         }
 
         @Test

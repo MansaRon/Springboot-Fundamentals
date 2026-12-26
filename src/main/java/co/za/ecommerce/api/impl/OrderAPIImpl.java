@@ -1,14 +1,22 @@
 package co.za.ecommerce.api.impl;
 
 import co.za.ecommerce.api.OrderAPI;
+import co.za.ecommerce.config.AppConstants;
+import co.za.ecommerce.dto.api.ApiResource;
+import co.za.ecommerce.dto.api.OrderDTOAllApiResource;
 import co.za.ecommerce.dto.api.OrderDTOApiResource;
 import co.za.ecommerce.dto.api.OrderDTOListApiResource;
 import co.za.ecommerce.dto.api.OrderStatisticsApiResource;
 import co.za.ecommerce.dto.api.OrderTrackingApiResource;
+import co.za.ecommerce.dto.api.RefundApiResource;
+import co.za.ecommerce.dto.api.RefundDTOListApiResource;
+import co.za.ecommerce.dto.order.GetAllOrdersDTO;
 import co.za.ecommerce.dto.order.OrderCancellationRequest;
 import co.za.ecommerce.dto.order.OrderDTO;
-import co.za.ecommerce.dto.order.OrderStatisticsDTO;
+import co.za.ecommerce.dto.order.OrderPricingUpdateRequest;
 import co.za.ecommerce.dto.order.OrderStatusUpdateRequest;
+import co.za.ecommerce.dto.order.RefundDTO;
+import co.za.ecommerce.dto.order.RefundRequest;
 import co.za.ecommerce.model.order.OrderStatus;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +41,7 @@ public class OrderAPIImpl extends API implements OrderAPI {
     // can't be enforced declaratively here — regular users fetch their own orders
     // via the ownership-scoped GET /{customerId}/{orderId} below.
     @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/{orderId}")
+    @GetMapping("/admin/{orderId}")
     public ResponseEntity<OrderDTOApiResource> getOrderById(@PathVariable ObjectId orderId) {
         return ResponseEntity.ok(
                 OrderDTOApiResource.builder()
@@ -99,12 +107,20 @@ public class OrderAPIImpl extends API implements OrderAPI {
     // ADMIN only.
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin/all")
-    public ResponseEntity<OrderDTOListApiResource> getAllOrders() {
+    public ResponseEntity<OrderDTOAllApiResource> getAllOrders(
+            @RequestParam(name = "pageNumber", defaultValue = AppConstants.PAGE_NUMBER, required = false) Integer pageNumber,
+            @RequestParam(name = "pageSize", defaultValue = AppConstants.PAGE_SIZE, required = false) Integer pageSize,
+            @RequestParam(name = "sortBy", defaultValue = AppConstants.SORT_ORDERS_BY, required = false) String sortBy,
+            @RequestParam(name = "sortOrder", defaultValue = AppConstants.SORT_DIR, required = false) String sortOrder,
+            @RequestParam(name = "search", required = false) String search,
+            @RequestParam(name = "status", required = false) String status
+    ) {
+        GetAllOrdersDTO orders = orderService.getAllOrders(pageNumber, pageSize, sortBy, sortOrder, search, status);
         return ResponseEntity.ok(
-                OrderDTOListApiResource.builder()
+                OrderDTOAllApiResource.builder()
                         .timestamp(instantNow())
-                        .data(orderService.getAllOrders())
-                        .message(String.format("Retrieved %d total orders.", orderService.getAllOrders().size()))
+                        .data(orders)
+                        .message(String.format("Retrieved %d total orders.", orders.getTotalElements()))
                         .status(String.valueOf(HttpStatus.OK))
                         .statusCode(HttpStatus.OK.value())
                         .build()
@@ -130,7 +146,7 @@ public class OrderAPIImpl extends API implements OrderAPI {
 
     // ADMIN only — order status transitions.
     @PreAuthorize("hasRole('ADMIN')")
-    @PutMapping("/{orderId}/status")
+    @PatchMapping("/admin/{orderId}/status")
     public ResponseEntity<OrderDTOApiResource> updateOrderStatus(
             @PathVariable ObjectId orderId,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
@@ -149,25 +165,101 @@ public class OrderAPIImpl extends API implements OrderAPI {
         );
     }
 
+    // ADMIN only — recalculates the order total from an adjusted discount/shipping.
+    @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping("/admin/{orderId}/pricing")
+    public ResponseEntity<OrderDTOApiResource> adjustOrderPricing(
+            @PathVariable ObjectId orderId,
+            @Valid @RequestBody OrderPricingUpdateRequest request) {
+        return ResponseEntity.ok(
+                OrderDTOApiResource.builder()
+                        .timestamp(instantNow())
+                        .data(orderService.adjustOrderPricing(
+                                orderId,
+                                request.getDiscount(),
+                                request.getShippingCost(),
+                                request.getReason()
+                        ))
+                        .message("Order pricing adjusted.")
+                        .status(String.valueOf(HttpStatus.OK))
+                        .statusCode(HttpStatus.OK.value())
+                        .build()
+        );
+    }
+
+    // ADMIN only — clones an existing order at current prices as a new PENDING order.
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/admin/{orderId}/rebook")
+    public ResponseEntity<OrderDTOApiResource> rebookOrder(@PathVariable ObjectId orderId) {
+        return ResponseEntity.ok(
+                OrderDTOApiResource.builder()
+                        .timestamp(instantNow())
+                        .data(orderService.rebookOrder(orderId))
+                        .message("Order rebooked.")
+                        .status(String.valueOf(HttpStatus.OK))
+                        .statusCode(HttpStatus.OK.value())
+                        .build()
+        );
+    }
+
+    // ADMIN only — issues a full or partial refund against an order.
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/admin/{orderId}/refund")
+    public ResponseEntity<RefundApiResource> initiateRefund(
+            @PathVariable ObjectId orderId,
+            @Valid @RequestBody RefundRequest request) {
+        RefundDTO refund = orderService.initiateRefund(orderId, request.getAmount(), request.getReason());
+        return ResponseEntity.ok(
+                RefundApiResource.builder()
+                        .timestamp(instantNow())
+                        .data(refund)
+                        .message(String.format("Refund of %.2f initiated.", refund.getAmount()))
+                        .status(String.valueOf(HttpStatus.OK))
+                        .statusCode(HttpStatus.OK.value())
+                        .build()
+        );
+    }
+
+    // ADMIN only — refund history for an order.
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/admin/{orderId}/refunds")
+    public ResponseEntity<RefundDTOListApiResource> getRefunds(@PathVariable ObjectId orderId) {
+        List<RefundDTO> refunds = orderService.getRefunds(orderId);
+        return ResponseEntity.ok(
+                RefundDTOListApiResource.builder()
+                        .timestamp(instantNow())
+                        .data(refunds)
+                        .message(String.format("Retrieved %d refund(s).", refunds.size()))
+                        .status(String.valueOf(HttpStatus.OK))
+                        .statusCode(HttpStatus.OK.value())
+                        .build()
+        );
+    }
+
+    // ADMIN only — soft-deletes CANCELLED orders created more than olderThanDays ago.
+    @PreAuthorize("hasRole('ADMIN')")
+    @DeleteMapping("/admin/stale")
+    public ResponseEntity<ApiResource> deleteStaleOrders(
+            @RequestParam(name = "olderThanDays", defaultValue = "30", required = false) int olderThanDays) {
+        int deleted = orderService.deleteStaleOrders(olderThanDays);
+        return ResponseEntity.ok(
+                ApiResource.builder()
+                        .timestamp(instantNow())
+                        .message(String.format("Soft-deleted %d stale order(s).", deleted))
+                        .status(String.valueOf(HttpStatus.OK))
+                        .statusCode(HttpStatus.OK.value())
+                        .build()
+        );
+    }
+
     // ADMIN only.
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin/statistics")
     public ResponseEntity<OrderStatisticsApiResource> getOrderStatistics() {
-        // TODO find a better means of handling these stats
-        OrderStatisticsDTO stats = OrderStatisticsDTO.builder()
-                .totalOrders(orderService.getAllOrders().size())
-                .pendingOrders(orderService.getOrdersByStatus(OrderStatus.PENDING).size())
-                .confirmedOrders(orderService.getOrdersByStatus(OrderStatus.CONFIRMED).size())
-                .processingOrders(orderService.getOrdersByStatus(OrderStatus.PROCESSING).size())
-                .shippedOrders(orderService.getOrdersByStatus(OrderStatus.SHIPPED).size())
-                .deliveredOrders(orderService.getOrdersByStatus(OrderStatus.DELIVERED).size())
-                .cancelledOrders(orderService.getOrdersByStatus(OrderStatus.CANCELLED).size())
-                .build();
-
         return ResponseEntity.ok(
                 OrderStatisticsApiResource.builder()
                         .timestamp(instantNow())
-                        .data(stats)
+                        .data(orderService.getOrderStatistics())
                         .message("Order statistics retrieved.")
                         .status(String.valueOf(HttpStatus.OK))
                         .statusCode(HttpStatus.OK.value())

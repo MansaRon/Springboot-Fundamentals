@@ -46,4 +46,12 @@ public class OrderDTO extends EntityDTO {
     private double shippingCost;
     private String orderNumber;
     private List<OrderStatusHistoryDTO> statusHistory;
+    private List<RefundDTO> refunds;
+
+    /** True when the order has been soft-deleted (admin removal); surfaced for the admin "removed" badge. */
+    private boolean deleted;
+
+    @JsonSerialize(using = LocalDateTimeSerializer.class)
+    @JsonDeserialize(using = LocalDateTimeDeserializer.class)
+    private LocalDateTime deletedAt;
 }

@@ -1,215 +1,141 @@
 # TODO: Features & Improvements
 
-## Current Status: Core E-Commerce Complete
+## Current Status: Core E-Commerce + Admin Build Complete
+
+This is the single source of **outstanding** work. Completed items have been
+removed. The admin feature build (`feat/admin`, PRs 1–9: user list, order
+pagination, admin password reset, review moderation, category CRUD, order price
+adjustment, soft-delete stale orders, expanded statistics, order rebook) is
+**done and merged**; only the follow-up gaps it surfaced remain (see
+*Admin follow-ups* below).
+
+> 👑 = work that falls within the **Admin** role's scope.
 
 ---
 
 ## Features to Add
 
-> 👑 = work that falls within the **Admin** role's scope.
-> Fully completed features (e.g. customer Order Cancellation) have been removed from this list.
-
 ### High Priority
 
-#### 1. Email Notifications — *mostly done*
-- [x] Order confirmation email
-- [x] Order status update emails (shipped, delivered)
-- [x] Payment failure notification
-- [x] Welcome email for new users
+#### 1. Email Notifications — *cart abandonment only*
 - [ ] Cart abandonment reminder
 - **Tech:** Spring Mail, Thymeleaf templates
-- **Status:** `EmailService` wired into order confirmation, status updates, payment failure and registration. Only cart-abandonment remains.
+- **Status:** Order confirmation, status updates, payment-failure and welcome
+  emails are all wired into `EmailService` (sent async). Only the
+  cart-abandonment reminder remains.
 
-#### 2. Coupon/Promo Code System
-- [ ] Create Coupon entity (code, discount %, expiry date)
-- [ ] Apply coupon at checkout
-- [ ] Validate coupon (active, not expired, usage limit)
-- [ ] Track coupon usage per user
-- [ ] 👑 Admin: Create/manage coupons
-- **Estimate:** 6-8 hours
-
-#### 3. Refund Processing 👑
-- [ ] 👑 Admin initiates refund
-- [ ] Partial vs full refund
-- [ ] Restore inventory if applicable
-- [ ] Track refund status
-- [ ] Refund history in order details
-- **Estimate:** 4-5 hours
-- **Note:** Customer-side cancellation (with inventory restore + CANCELLED status) already exists; refunds are the admin-driven counterpart and are still outstanding.
-
-#### 4. Product Reviews & Ratings — *partially done*
-- [x] Customer can review products
-- [x] Star rating (1-5)
-- [x] Review text (create / edit / delete)
-- [x] Display reviews on product page
+#### 2. Product Reviews & Ratings — *CRUD + moderation done*
 - [ ] Restrict reviews to verified purchasers
 - [ ] Review images
 - [ ] Calculate & expose average product rating
-- [ ] 👑 Admin moderation for reviews (hide/remove/approve)
-- **Status:** Review CRUD endpoints exist (`USER`/`ADMIN`); no purchase check, no average aggregation, no admin moderation.
+- **Status:** Review CRUD and 👑 admin moderation (hide/approve/remove) exist.
+  Outstanding: purchase verification, review images, and average-rating
+  aggregation. (See also *Review ownership authz* under Admin follow-ups.)
 
 ### Medium Priority
 
-#### 5. Wishlist Feature — *partially done*
-- [x] Add products to wishlist
-- [x] Remove from wishlist
-- [x] View wishlist
+#### 3. Wishlist — *move-to-cart + share only*
 - [ ] Move wishlist item to cart
 - [ ] Share wishlist (optional)
-- **Status:** `WishlistAPI` supports add / get / delete. Move-to-cart and sharing outstanding.
+- **Status:** `WishlistAPI` supports add / get / delete. Move-to-cart and
+  sharing outstanding.
 
-#### 6. Product Search & Filtering — *partially done*
-- [ ] Search by product name/description
-- [x] Filter by category
-- [x] Lookup by title
+#### 4. Product Search & Filtering — *free-text + filters/sort*
+- [ ] Full-text search by name/description
 - [ ] Filter by price range
 - [ ] Filter by rating
 - [ ] Sort by price, popularity, newest
 - **Tech:** MongoDB text search or Elasticsearch
-- **Status:** Category and title endpoints exist; free-text search, price/rating filters and sorting outstanding.
+- **Status:** Category and title lookups exist; free-text search, price/rating
+  filters and sorting outstanding.
 
-#### 7. Order Invoice Generation
-- [ ] Generate PDF invoice
-- [ ] Include order details, items, totals
-- [ ] Company branding/logo
+#### 5. Order Invoice Generation
+- [ ] Generate PDF invoice (order details, items, totals, branding/logo)
 - [ ] Download invoice from order page
 - **Tech:** iText or Apache PDFBox
-- **Estimate:** 4-5 hours
+- **Estimate:** 4–5 hours
 
-#### 8. Inventory Alerts 👑
+#### 6. Inventory Alerts 👑
 - [ ] Low stock warning (< 5 units)
-- [ ] Out of stock notification
+- [ ] Out-of-stock notification
 - [ ] 👑 Admin email when stock low
 - [ ] Prevent checkout if out of stock
-- **Estimate:** 2-3 hours
+- **Estimate:** 2–3 hours
 
-#### 9. Multiple Shipping Addresses
+#### 7. Multiple Shipping Addresses
 - [ ] Save multiple addresses per user
 - [ ] Set default shipping address
-- [ ] Select address at checkout
+- [ ] Select saved address at checkout
 - [ ] Address book management
-- **Estimate:** 4-5 hours
+- **Estimate:** 4–5 hours
 
 ### Low Priority
 
-#### 10. Guest Checkout
-- [ ] Checkout without account
+#### 8. Guest Checkout
+- [ ] Checkout without an account
 - [ ] Collect email for order tracking
 - [ ] Optional account creation after order
 - [ ] Guest order tracking by email + order number
-- **Estimate:** 5-6 hours
+- **Estimate:** 5–6 hours
 
-#### 11. Order Tracking Integration — *internal tracking done*
-- [x] Internal tracking timeline (`/track` endpoint)
+#### 9. Order Tracking Integration — *internal tracking done*
 - [ ] Integrate with DHL/FedEx API
 - [ ] Real-time tracking updates
-- [ ] Display carrier tracking number
-- [ ] Tracking link in order details
-- **Status:** In-app order tracking exists; external carrier integration outstanding.
+- [ ] Display carrier tracking number + tracking link
+- **Status:** In-app order tracking (`/track`) exists; external carrier
+  integration outstanding.
 
-#### 12. Loyalty Points System
-- [ ] Earn points on purchases
-- [ ] Redeem points for discounts
-- [ ] Points expiration
-- [ ] Points history
-- [ ] Different tiers (Bronze, Silver, Gold)
-- **Estimate:** 8-10 hours
+#### 10. Real Payment Integration
+- [ ] Replace simulated payment with Stripe or PayFast
+- [ ] Webhook handler for async payment confirmation
+- **Estimate:** 8–10 hours
 
-#### 13. Product Recommendations
-- [ ] "Customers also bought" feature
+#### 11. Loyalty Points System
+- [ ] Earn points on purchases; redeem for discounts
+- [ ] Points expiration + history
+- [ ] Tiers (Bronze, Silver, Gold)
+- **Estimate:** 8–10 hours
+
+#### 12. Product Recommendations
+- [ ] "Customers also bought"
 - [ ] Personalized recommendations
-- [ ] Recently viewed products
-- [ ] Similar products
+- [ ] Recently viewed / similar products
 - **Tech:** Basic algorithm or ML integration
-- **Estimate:** 10-12 hours
+- **Estimate:** 10–12 hours
 
-#### 14. Advanced Analytics Dashboard 👑
-- [x] Order counts by status (`/order/admin/statistics`)
-- [ ] 👑 Sales charts (daily, weekly, monthly)
-- [ ] 👑 Revenue tracking
-- [ ] 👑 Top selling products
-- [ ] 👑 Customer analytics
-- [ ] 👑 Conversion rate tracking
-- **Tech:** Chart.js or similar
-- **Status:** Basic status-count statistics exist; revenue, trends, top-sellers and customer analytics outstanding. Entirely admin-facing.
+#### 13. Advanced Analytics Dashboard 👑 — *core metrics done*
+- [ ] 👑 Conversion-rate tracking (needs cart/checkout data)
+- [ ] 👑 Weekly/monthly sales buckets (only daily `salesByDay` exists)
+- [ ] 👑 Richer per-customer analytics (only distinct `totalCustomers` exists)
+- **Status:** `GET /order/admin/statistics` already returns status counts,
+  revenue, AOV, top-selling products, distinct customers and a daily trend.
+  Remaining metrics listed above (also tracked under Admin follow-ups).
 
 ---
 
-## Frontend-Expected Admin Endpoints (Backend Contract)
+## Admin Follow-ups (surfaced during the admin build)
 
-Endpoints the admin frontend branches expect. Check each box when the backend
-route is implemented **and** verified against the frontend integration.
-Paths below are the frontend's expected shape; where a backend equivalent already
-exists under a different path, it's noted so we can align naming.
+Deferred items flagged while building PRs 1–9 — none block the admin feature:
 
-**Branching / PR workflow:** each numbered build item below is its own PR, opened
-against the **`feat/admin`** feature branch. Once all are merged and the feature
-branch is green, `feat/admin` is merged into `master`. Build in the listed order —
-each item depends only on items above it (or on the flagged prerequisites).
-
-### Already available (align frontend to these)
-- [x] `GET /admin/orders` — exists as **`GET /order/admin/all`** (ADMIN-only, all users).
-      ⚠️ No pagination yet; returns the full list. Also `GET /order/admin/status/{status}`.
-- [x] Review create/edit/delete — exists as **`POST|PATCH|DELETE /products/{productId}/reviews/{userId}`**
-      (owner-scoped: a user manages their own review).
-
-### To build server-side — ordered build / PR plan
-
-One PR per item, against `feat/admin`, in this order.
-
-#### Tier 1 — standalone, low effort (unblocks frontend lists)
-
-- [ ] **PR 1 · `GET /admin/users`** — admin user-listing endpoint (none exists today).
-      New `UserListDTO` (exclude password/OTP), `UserService.getAllUsers(...)`, ADMIN-only
-      controller route. Paginate from the start.
-      *Depends on:* nothing.
-- [ ] **PR 2 · Paginate admin order list** *(modify existing)* — add `Pageable` to
-      `GET /order/admin/all` + `OrderService.getAllOrders`. Copy the existing product
-      pagination pattern (`CustomProductRepository`). Optionally alias route to `/admin/orders`.
-      *Depends on:* nothing. Establishes the pagination pattern reused later.
-- [ ] **PR 3 · `POST /admin/users/:id/reset-password`** — admin-triggered reset by `userId`.
-      New `UserService.adminResetPassword(...)` + `EmailService.sendPasswordResetEmail(...)`.
-      *Note:* existing `POST /auth/update-password` is self-service and requires the current
-      password; the admin flow must reset without it.
-      *Depends on:* nothing (reuses existing `EmailService`).
-
-#### Tier 2 — small model/logic additions, reuse existing flows
-
-- [ ] **PR 4 · Review moderation** — admin hide/remove/approve **any** review
-      (distinct from the existing owner-scoped review CRUD). Add a `hidden`/`status` field to
-      the `Rating` model, filter it in `getProductReviews`, add ADMIN routes.
-      *Depends on:* Rating model change.
-- [ ] **PR 5 · `GET /admin/categories` (+ CRUD)** — managed category resource.
-      Categories are currently a hardcoded `enum Category`, not a managed resource.
-      **Decide first:** (a) reuse the lookup pattern (`AdminLookupAPI`:
-      `POST|PUT|DELETE /admin/lookup`) — low effort; or (b) new `Category` collection + migrate
-      `Product.category` to a reference — higher effort, touches product filtering.
-      *Depends on:* option (b) only — product-model changes.
-
-#### Tier 3 — touches order money/state logic
-
-- [ ] **PR 6 · `PATCH /admin/orders/:id/pricing`** — admin price-adjustment on an order
-      (only `PUT /order/{orderId}/status` exists today). Recalculate subtotal/total, record the
-      adjustment, notify customer. Resolve the "price validation mismatch" tech-debt here.
-      *Depends on:* order totals logic.
-- [ ] **PR 7 · `DELETE /admin/orders/stale`** — bulk delete of stale orders
-      (no order-delete of any kind exists today). Define "stale" (e.g. `PENDING` older than N days).
-      *Prerequisite:* implement **soft-delete** first (hard `deleteMany` risks referential integrity).
-      *Depends on:* soft-delete decision.
-
-#### Tier 4 — aggregation-heavy / most integrated (do last)
-
-- [ ] **PR 8 · `GET /admin/stats`** *(expand existing)* — dedicated aggregation endpoint.
-      `GET /order/admin/statistics` returns status counts only; needs revenue, sales trends,
-      top-sellers, and user/customer metrics via MongoDB aggregation.
-      *Depends on:* orders (exist); more accurate after PR 6.
-- [ ] **PR 9 · `POST /admin/orders/:id/rebook`** — rebook/clone an existing order:
-      new checkout/order, re-validate inventory, re-price at current prices, new order number,
-      `PENDING` status, confirmation email.
-      *Depends on:* order-creation internals, inventory, pricing (PR 6), email flow. Build last.
-
-**Cross-cutting prerequisites:** the pagination pattern (PR 2 — reused by PR 1 & PR 8) and the
-soft-delete decision (gates PR 7, makes PR 9's cancel/restore safer).
+- [ ] **Review ownership authz** — the owner-scoped
+      `POST|PATCH|DELETE /products/{productId}/reviews/{userId}` routes are
+      `USER||ADMIN` but never verify the caller owns `{userId}`, so any user can
+      edit/delete another user's review. Enforce
+      `#userId == authentication.principal.id` (admins exempt).
+- [ ] **Conversion-rate analytics** — orders ÷ checkouts; the only
+      `GET /order/admin/statistics` metric still outstanding.
+- [ ] **Weekly/monthly sales buckets + per-customer analytics** — only the daily
+      `salesByDay` trend and a distinct `totalCustomers` count exist today.
+- [ ] **Stats via Mongo aggregation** — statistics are computed in Java from a
+      single `findByDeletedFalse()` fetch; move to aggregation pipelines if
+      order volume grows.
+- [ ] **Extend soft-delete to Products/Users** — soft-delete is orders-only.
+- [ ] **Route-naming alignment** — several admin endpoints live under existing
+      controllers rather than the frontend-contract paths: `/order/admin/all`
+      (not `/admin/orders`), `/order/{id}/pricing`, `/order/{id}/rebook`,
+      `/order/admin/stale`, `/order/admin/statistics`, and categories under
+      `/admin/lookup/CATEGORY`. Either the FE aligns to these or we add thin
+      aliases.
 
 ---
 
@@ -217,133 +143,94 @@ soft-delete decision (gates PR 7, makes PR 9's cancel/restore safer).
 
 ### High Priority
 
-#### 1. Exception Handling Standardization 
-- [ ] Create `@RestControllerAdvice` global exception handler
-- [ ] Standardize error response format
-- [ ] Add specific exception types (ProductNotFoundException, etc.)
-- [ ] Log exceptions properly
-- [ ] Return appropriate HTTP status codes
-- **Current:** Some methods have try-catch, some don't
-- **Estimate:** 3-4 hours
-
-#### 2. Input Validation Enhancement
-- [ ] Add `@Valid` to all request bodies
+#### 1. Input Validation Enhancement
 - [ ] Custom validators for complex fields
 - [ ] Validate ObjectId format
-- [ ] Validate email format
 - [ ] Validate phone number format
 - [ ] Price range validation
-- **Current:** Basic validation exists
-- **Estimate:** 3-4 hours
+- **Current:** `@Valid` is applied across request bodies; the above are
+  enhancements on top of the basic validation.
+- **Estimate:** 3–4 hours
 
-#### 3. DTO Mapping Consistency
-- [ ] Use ModelMapper or MapStruct consistently
-- [ ] Create utility class for common mappings
+#### 2. DTO Mapping Consistency
+- [ ] Use ModelMapper consistently (it's a dependency but mapping is still mixed)
+- [ ] Create a utility class for common mappings
 - [ ] Avoid manual mapping in controllers
-- [ ] Create bidirectional mapping (Entity ↔ DTO)
-- **Current:** Mix of manual mapping and ObjectMapper
-- **Estimate:** 4-5 hours
+- **Current:** Dedicated mappers exist (`OrderMapper`, `CouponMapper`,
+  `LookupMapper`) alongside manual/ObjectMapper mapping — not yet uniform.
+- **Estimate:** 4–5 hours
 
-#### 4. Service Layer Transaction Management
-- [ ] Add `@Transactional` where needed
-- [ ] Rollback on exceptions
-- [ ] Optimize transaction boundaries
-- [ ] Avoid nested transactions
-- **Current:** Some methods have it, some don't
-- **Estimate:** 2-3 hours
+#### 3. Service Layer Transaction Management
+- [ ] Add `@Transactional` where needed (only ~3 usages today)
+- [ ] Roll back on exceptions; optimize transaction boundaries
+- **Estimate:** 2–3 hours
 
-#### 5. API Versioning
-- [ ] Implement proper API versioning (/api/v1, /api/v2)
+#### 4. API Versioning
+- [ ] Formal versioning strategy beyond the current `/api/v1` prefix
 - [ ] Deprecation strategy for old versions
-- [ ] Version-specific DTOs if needed
-- **Current:** Using /api/v1 but no versioning strategy
-- **Estimate:** 2-3 hours
+- **Estimate:** 2–3 hours
 
 ### Medium Priority
 
-#### 6. Logging Improvements
-- [ ] Structured logging (JSON format)
-- [ ] Add request/response logging
-- [ ] Log correlation IDs
-- [ ] Different log levels per environment
-- [ ] Sensitive data masking
-- **Current:** Basic logging with @Slf4j
-- **Estimate:** 3-4 hours
+#### 5. Structured Logging
+- [ ] JSON log format for production
+- [ ] Request/response logging + correlation IDs (MDC)
+- [ ] Sensitive-data masking (OTP, passwords, card hints)
+- [ ] Environment-specific log levels
+- **Current:** Basic `@Slf4j` logging.
+- **Estimate:** 3–4 hours
 
-#### 7. Caching Strategy
-- [ ] Cache product catalog
-- [ ] Cache user cart (Caffeine)
-- [ ] Cache frequently accessed data
-- [ ] Cache invalidation strategy
-- **Tech:** Spring Cache + Caffeine
-- **Estimate:** 5-6 hours
+#### 6. Rate Limiting
+- [ ] Limit OTP generation and login attempts
+- [ ] General per-user API rate limit
+- **Tech:** Bucket4j
+- **Note:** An `@Idempotent` aspect already guards duplicate submits (e.g. admin
+  double-clicking add-product); true rate limiting is still outstanding.
+- **Estimate:** 4–5 hours
 
-#### 8. Rate Limiting
-- [ ] Limit API requests per user
-- [ ] Prevent brute force attacks
-- [ ] Different limits for different endpoints
-- **Tech:** Bucket4j or similar
-- **Estimate:** 4-5 hours
-
-#### 9. Database Indexing Optimization 
-- [ ] Index frequently queried fields
+#### 7. Database Indexing Optimization
 - [ ] Compound indexes for common queries
-- [ ] Monitor slow queries
-- [ ] Query performance optimization
-- **Current:** Basic indexes exist
-- **Estimate:** 3-4 hours
+- [ ] Monitor and optimize slow queries
+- **Estimate:** 3–4 hours
 
-#### 10. Pagination for List Endpoints
-- [ ] Add pagination to `getAllOrders()`
-- [ ] Add pagination to `getUserOrders()`
-- [ ] Add pagination to product listing
-- [ ] Configurable page size
-- [ ] Sort options
-- **Current:** Returns all results
-- **Estimate:** 3-4 hours
+#### 8. Pagination — *order list done, user orders left*
+- [ ] Paginate `getUserOrders()`
+- **Status:** Admin order list (`/order/admin/all`) and product listing are
+  paginated; the per-user order list still returns a full `List`.
+- **Estimate:** 1–2 hours
 
 ### Low Priority
 
-#### 11. API Documentation (Swagger/OpenAPI)
-- [ ] Add Swagger UI
-- [ ] Document all endpoints
-- [ ] Add request/response examples
-- [ ] Add authentication details
-- **Tech:** Springdoc OpenAPI
-- **Estimate:** 4-5 hours
-
-#### 12. Security Enhancements
-- [ ] JWT token refresh mechanism
-- [ ] Role-based access control (RBAC)
+#### 9. Security Enhancements — *JWT refresh + RBAC done*
 - [ ] API key for third-party integrations
-- [ ] CSRF protection
-- [ ] CORS configuration
-- **Current:** Basic authentication
-- **Estimate:** 6-8 hours
+- [ ] CSRF protection review
+- [ ] CORS configuration hardening
+- **Status:** JWT refresh-token mechanism and role-based access
+  (`@EnableMethodSecurity` + `@PreAuthorize`) are in place.
+- **Estimate:** 3–4 hours
 
-#### 13. Async Processing
-- [ ] Async email sending
+#### 10. Async Processing — *email done*
+- [ ] Background job processing / queue for long-running tasks
 - [ ] Async inventory updates
-- [ ] Background job processing
-- [ ] Queue for long-running tasks
-- **Tech:** Spring @Async or message queue
-- **Estimate:** 5-6 hours
+- **Status:** Email is already sent via `@Async`.
+- **Estimate:** 3–4 hours
 
-#### 14. Health Checks & Monitoring
-- [ ] Spring Actuator endpoints
-- [ ] Database health check
-- [ ] External service health checks
-- [ ] Prometheus metrics
+#### 11. Monitoring & Metrics — *actuator done*
+- [ ] Prometheus metrics export
 - [ ] Grafana dashboards
-- **Estimate:** 4-5 hours
+- [ ] DB / S3 health indicators
+- **Status:** Spring Actuator is enabled.
+- **Estimate:** 4–5 hours
 
-#### 15. Code Coverage Improvement
-- [ ] Achieve 80%+ test coverage
-- [ ] Integration tests for critical flows
-- [ ] End-to-end tests
+#### 12. Test Coverage — *unit tests done*
+- [ ] Integration tests for critical flows (cart → checkout → order) with
+      Testcontainers / embedded MongoDB
+- [ ] E2E tests (REST Assured or Postman/Newman) in CI
 - [ ] Performance tests
-- **Current:** No tests yet
-- **Estimate:** 15-20 hours
+- **Status:** Unit tests exist for all services (OTP, Cart, Checkout,
+  CheckoutValidation, Order, Payment, Product, Coupon, Inventory, Lookup,
+  Email, RefreshToken, User, Wishlist). Integration/E2E/perf outstanding.
+- **Target:** 80%+ coverage
 
 ---
 
@@ -351,116 +238,63 @@ soft-delete decision (gates PR 7, makes PR 9's cancel/restore safer).
 
 ### Critical
 
-#### 1. Price Validation Mismatch Issue 
-- **Issue:** Checkout subtotal can mismatch calculated subtotal if prices change
-- **Current Solution:** Recalculate totals before payment
-- **Better Solution:** Lock prices when checkout created, or show price change warning
-- **Priority:** High
-- **Estimate:** 2-3 hours
+#### 1. Price Validation Mismatch
+- **Issue:** Cart price can become stale if a product price changes between
+  add-to-cart and checkout.
+- **Current:** `recalculateTotals()` re-runs before payment.
+- **Better:** Snapshot product price at cart-add time; show a price-change
+  warning if it drifts.
+- **Priority:** High · **Estimate:** 2–3 hours
 
 #### 2. Inventory Race Condition
-- **Issue:** Multiple users can checkout same item simultaneously
-- **Current:** No inventory reservation
-- **Solution:** Implement inventory reservation or pessimistic locking
-- **Priority:** High
-- **Estimate:** 4-5 hours
+- **Issue:** Multiple users can check out the same last unit simultaneously
+  before stock is reduced.
+- **Current:** No inventory reservation — stock reduced only after payment.
+- **Solution:** Pessimistic locking or reservation at checkout creation.
+- **Priority:** High · **Estimate:** 4–5 hours
 
 ### Medium
 
-#### 3. No Soft Delete 
-- **Issue:** Hard deletes can break referential integrity
-- **Solution:** Implement soft delete pattern
-- **Affected:** Products, Orders, Users
-- **Priority:** Medium
-- **Estimate:** 3-4 hours
+#### 3. Soft Delete — *orders only*
+- **Issue:** Hard-deleting a Product/User that exists in order history breaks
+  referential integrity.
+- **Current:** Soft-delete implemented for `Order` only (`deleted`/`deletedAt`,
+  all reads filtered).
+- **Solution:** Extend the pattern to `Product` and `User`.
+- **Priority:** Medium · **Estimate:** 3–4 hours
 
-#### 4. Order Number Collision (Low probability)
-- **Issue:** Random generation might create duplicates
-- **Current:** 6-char alphanumeric = 36^6 possibilities
-- **Solution:** Add uniqueness check or use UUID
-- **Priority:** Low
-- **Estimate:** 1-2 hours
+#### 4. CartItems Not an Entity
+- **Issue:** `CartItems` is embedded in `Cart` without its own `@Id`, so
+  individual item updates depend on list index position rather than ID.
+- **Solution:** Add `@Id` to `CartItems` or use a separate collection.
+- **Priority:** Medium · **Estimate:** 2–3 hours
+
+#### 5. Order Number Collision (low probability)
+- **Issue:** `ORD-yyyyMMdd-XXXXXX` random suffix has a non-zero collision
+  probability under load.
+- **Solution:** Uniqueness check on save, or UUID-based order numbers.
+- **Priority:** Low · **Estimate:** 1–2 hours
 
 ---
 
 ## Infrastructure & Deployment
 
-### High Priority
-
-#### 1. Docker Containerization 
-- [ ] Create Dockerfile
-- [ ] Create docker-compose.yml
-- [ ] Multi-stage build for optimization
-- [ ] Environment-specific configs
-- **Estimate:** 2-3 hours
-
-#### 2. CI/CD Pipeline 
-- [ ] GitHub Actions or GitLab CI
-- [ ] Automated tests on PR
-- [ ] Automated build
-- [ ] Automated deployment
-- **Estimate:** 4-5 hours
-
-#### 3. Environment Configuration 
-- [ ] Dev, Staging, Production configs
-- [ ] Environment variables
-- [ ] Secrets management
-- [ ] Database migration strategy
-- **Estimate:** 3-4 hours
+> Docker (`Dockerfile` + `docker-compose.yml`), the GitHub Actions CI/CD
+> pipeline (`.github/workflows/ci-cd.yml`) and environment profiles
+> (`application-local.yml` / `application-prod.yml`) are **done**.
 
 ### Medium Priority
 
-#### 4. Kubernetes Deployment 
-- [ ] Create K8s manifests
-- [ ] Deployment, Service, ConfigMap
-- [ ] Horizontal Pod Autoscaling
-- [ ] Health probes
-- **Estimate:** 6-8 hours
+#### 1. Kubernetes Deployment
+- [ ] `Deployment`, `Service`, `ConfigMap` manifests
+- [ ] Horizontal Pod Autoscaling on CPU
+- [ ] Liveness and readiness probes
+- **Estimate:** 6–8 hours
 
-#### 5. Monitoring & Logging Infrastructure 
-- [ ] ELK Stack or similar
-- [ ] Centralized logging
-- [ ] Application monitoring
-- [ ] Alert configuration
-- **Estimate:** 8-10 hours
-
----
-
-## Roadmap Suggestion
-
-### Phase 1: Foundation (Completed)
-- Core e-commerce flow
-- Cart, Checkout, Orders
-- Simulated payment
-- Admin dashboard
-
-### Phase 2: Essential Features (2-3 weeks)
-- Email notifications
-- Exception handling
-- Input validation
-- Coupon system
-- Order cancellation
-
-### Phase 3: Enhanced UX (2-3 weeks)
-- Product reviews
-- Wishlist
-- Search & filtering
-- Invoice generation
-- Multiple addresses
-
-### Phase 4: Production Ready (1-2 weeks)
-- Unit tests
-- Docker & CI/CD
-- Caching
-- Rate limiting
-- API documentation
-
-### Phase 5: Advanced Features (3-4 weeks)
-- Real payment integration (Stripe/PayPal)
-- Order tracking
-- Loyalty points
-- Advanced analytics
-- Recommendations
+#### 2. Monitoring & Logging Infrastructure
+- [ ] ELK (or similar) centralized logging
+- [ ] Application monitoring + alert configuration
+- **Estimate:** 8–10 hours
 
 ---
 
@@ -478,14 +312,12 @@ soft-delete decision (gates PR 7, makes PR 9's cancel/restore safer).
 
 ## Ideas for Later
 
-- Mobile app (React Native/Flutter)
+- Mobile app (React Native / Flutter)
 - PWA (Progressive Web App)
-- Multi-language support
-- Multi-currency support
+- Multi-language / multi-currency support
 - Social media login
 - Live chat support
-- Product bundles/packages
-- Subscription products
+- Product bundles / subscriptions
 - Gift cards
 - Affiliate program
 
@@ -493,8 +325,55 @@ soft-delete decision (gates PR 7, makes PR 9's cancel/restore safer).
 
 ## Notes
 
-- Prioritize based on business needs
-- Re-evaluate priorities quarterly
-- Track time spent vs estimated
-- Update this file regularly
-- Celebrate completed items!
+- Prioritize based on business needs; re-evaluate quarterly.
+- Track time spent vs estimated.
+- Keep this file updated and celebrate completed items!
+
+1. SQL injection
+2. Cross-site scripting
+3. Cross-site request forgery
+4. Server-side request forgery
+5. Misconfigured CORS
+6. Remote code execution
+7. Prompt injection
+8. Session hijacking
+9. Exposed API keys
+10. Unauthenticated endpoints
+11. Mass assignment
+12. Unverified webhooks
+13. Public storage buckets
+14. No input validation
+15. No file upload validation
+16. Excessive Al permissions
+17. Privilege escalation
+18. Authentication bypass
+19. > FAST
+1. Add Redis caching to my app
+2. Debounce the search box
+3. Lazy-load the images
+4. Convert photos to WebP
+5. Paginate the API results
+6. Fix the N+1 queries
+7. Enable Brotli compression
+8. > A SECURE
+14. Hash passwords with Argon2id
+15. Keep API keys on the server
+16. Implement RBAC
+17. Prevent SQL injection
+18. Add rate limiting
+19. Configure secure cookies
+20. > SCALABLE
+20. Implement horizontal scaling
+21. Move heavy work to a job queue
+22. Keep servers stateless
+23. Add load balancing
+24. Implement circuit breakers
+25. Use idempotency keys
+26. > RELIABLE
+26. Add automated backups
+27. Implement structured logging
+28. Add Open Telemetry tracing
+29. Set API timeouts
+30. Add integration tests
+31. Implement automated rollbacks
+32. Monitor p95 API latency
