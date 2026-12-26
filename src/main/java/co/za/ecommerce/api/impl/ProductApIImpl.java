@@ -8,6 +8,7 @@ import co.za.ecommerce.dto.api.ProductDTOListApiResource;
 import co.za.ecommerce.dto.api.RatingDTOApiResource;
 import co.za.ecommerce.dto.product.ProductDTO;
 import co.za.ecommerce.dto.product.RatingDTO;
+import co.za.ecommerce.security.UserPrincipal;
 import co.za.ecommerce.validation.ValidObjectId;
 import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.annotation.security.PermitAll;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -204,7 +206,7 @@ public class ProductApIImpl extends API implements ProductAPI {
     }
 
     @Override
-    @PreAuthorize("hasRole('USER') || hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/{productId}/reviews/{userId}")
     public ResponseEntity<RatingDTOApiResource> addReview(@RequestBody @Valid RatingDTO rating, @PathVariable @ValidObjectId String productId, @PathVariable @ValidObjectId String userId) {
         log.info("public ResponseEntity<RatingDTOApiResource> addReview(RatingDTO rating, @PathVariable String productId, @PathVariable String userId)");
@@ -212,6 +214,26 @@ public class ProductApIImpl extends API implements ProductAPI {
                 RatingDTOApiResource.builder()
                         .timestamp(now())
                         .data(productService.addRating(rating, productId, userId))
+                        .message("Review added.")
+                        .status(String.valueOf(HttpStatus.OK))
+                        .statusCode(HttpStatus.OK.value())
+                        .build()
+        );
+    }
+
+    @Override
+    @PreAuthorize("hasRole('USER') || hasRole('ADMIN')")
+    @PostMapping("/{productId}/reviews")
+    public ResponseEntity<RatingDTOApiResource> addMyReview(@RequestBody @Valid RatingDTO rating, @PathVariable @ValidObjectId String productId) {
+        log.info("public ResponseEntity<RatingDTOApiResource> addMyReview(RatingDTO rating, @PathVariable String productId)");
+        // Reviewer identity is taken from the authenticated principal, not the request —
+        // a user can only ever post a review attributed to themselves.
+        UserPrincipal principal = (UserPrincipal) SecurityContextHolder.getContext()
+                .getAuthentication().getPrincipal();
+        return ResponseEntity.ok(
+                RatingDTOApiResource.builder()
+                        .timestamp(now())
+                        .data(productService.addRating(rating, productId, principal.getId().toString()))
                         .message("Review added.")
                         .status(String.valueOf(HttpStatus.OK))
                         .statusCode(HttpStatus.OK.value())
