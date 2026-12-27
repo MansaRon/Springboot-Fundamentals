@@ -404,7 +404,9 @@ class ProductApIImplTest {
         private void authenticateAs(String userId) {
             User user = User.builder()
                     .id(new ObjectId(userId))
+                    .name("Jane Doe")
                     .email("jane@example.com")
+                    .phone("0800000000")
                     .password("secret")
                     .status(AccountStatus.ACTIVE)
                     .roles(Set.of("ROLE_USER"))
