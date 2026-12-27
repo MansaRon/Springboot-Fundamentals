@@ -117,11 +117,13 @@ adjustment, soft-delete stale orders, expanded statistics, order rebook) is
 
 Deferred items flagged while building PRs 1–9 — none block the admin feature:
 
-- [ ] **Review ownership authz** — the owner-scoped
-      `POST|PATCH|DELETE /products/{productId}/reviews/{userId}` routes are
-      `USER||ADMIN` but never verify the caller owns `{userId}`, so any user can
-      edit/delete another user's review. Enforce
-      `#userId == authentication.principal.id` (admins exempt).
+- [ ] **Review ownership authz (PATCH/DELETE)** — *POST now closed*: customers
+      post via `POST /products/{productId}/reviews` (reviewer taken from the JWT)
+      and the path-param `POST .../reviews/{userId}` is ADMIN-only. The
+      `PATCH|DELETE /products/{productId}/reviews/{userId}` routes are still
+      `USER||ADMIN` without an ownership check, so any user can edit/delete
+      another user's review. Enforce `#userId == authentication.principal.id`
+      (admins exempt), or move them to a self-scoped path like the add route.
 - [ ] **Conversion-rate analytics** — orders ÷ checkouts; the only
       `GET /order/admin/statistics` metric still outstanding.
 - [ ] **Weekly/monthly sales buckets + per-customer analytics** — only the daily

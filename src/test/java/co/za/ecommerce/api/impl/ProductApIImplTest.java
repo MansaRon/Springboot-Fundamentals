@@ -3,11 +3,17 @@ package co.za.ecommerce.api.impl;
 import co.za.ecommerce.business.*;
 import co.za.ecommerce.dto.product.GetAllProductsDTO;
 import co.za.ecommerce.dto.product.ProductDTO;
+import co.za.ecommerce.dto.product.RatingDTO;
 import co.za.ecommerce.exception.GlobalExceptionHandler;
 import co.za.ecommerce.exception.ProductException;
 import co.za.ecommerce.mapper.ObjectMapper;
+import co.za.ecommerce.model.AccountStatus;
+import co.za.ecommerce.model.User;
 import co.za.ecommerce.security.CustomUserDetailsService;
 import co.za.ecommerce.security.JwtTokenProvider;
+import co.za.ecommerce.security.UserPrincipal;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -21,9 +27,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -380,6 +389,95 @@ class ProductApIImplTest {
             mockMvc.perform(delete("/api/v1/products/product"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value("No Products to delete"));
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /api/v1/products/{productId}/reviews (self)")
+    class AddMyReview {
+
+        private static final String USER_ID = "507f1f77bcf86cd799439099";
+        private static final String REVIEW_JSON = """
+                { "userName": "Jane Doe", "rating": 4.5, "comment": "Great quality." }
+                """;
+
+        private void authenticateAs(String userId) {
+            User user = User.builder()
+                    .id(new ObjectId(userId))
+                    .email("jane@example.com")
+                    .password("secret")
+                    .status(AccountStatus.ACTIVE)
+                    .roles(Set.of("ROLE_USER"))
+                    .build();
+            UserPrincipal principal = new UserPrincipal(user);
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+        }
+
+        @AfterEach
+        void clearContext() {
+            SecurityContextHolder.clearContext();
+        }
+
+        @Test
+        @DisplayName("attributes the review to the authenticated user, not the request body")
+        void usesPrincipalIdAsReviewer() throws Exception {
+            authenticateAs(USER_ID);
+            RatingDTO saved = RatingDTO.builder()
+                    .userId(USER_ID).userName("Jane Doe").rating(4.5).comment("Great quality.").build();
+            when(productService.addRating(any(RatingDTO.class), eq(VALID_ID), eq(USER_ID))).thenReturn(saved);
+
+            mockMvc.perform(post("/api/v1/products/{productId}/reviews", VALID_ID)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(REVIEW_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.message").value("Review added."))
+                    .andExpect(jsonPath("$.data.userId").value(USER_ID))
+                    .andExpect(jsonPath("$.data.rating").value(4.5));
+
+            // The reviewer id must come from the principal, never the payload.
+            verify(productService).addRating(any(RatingDTO.class), eq(VALID_ID), eq(USER_ID));
+        }
+
+        @Test
+        @DisplayName("returns 400 when the user has already reviewed the product")
+        void returns400OnDuplicateReview() throws Exception {
+            authenticateAs(USER_ID);
+            when(productService.addRating(any(RatingDTO.class), eq(VALID_ID), eq(USER_ID)))
+                    .thenThrow(new ProductException(
+                            HttpStatus.BAD_REQUEST.toString(),
+                            "You have already reviewed this product.",
+                            HttpStatus.BAD_REQUEST.value()));
+
+            mockMvc.perform(post("/api/v1/products/{productId}/reviews", VALID_ID)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(REVIEW_JSON))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("You have already reviewed this product."));
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /api/v1/products/{productId}/reviews/{userId} (admin on behalf)")
+    class AddReviewForUser {
+
+        private static final String TARGET_USER = "507f1f77bcf86cd799439099";
+
+        @Test
+        @DisplayName("attributes the review to the path userId")
+        void usesPathUserId() throws Exception {
+            RatingDTO saved = RatingDTO.builder()
+                    .userId(TARGET_USER).userName("Jane Doe").rating(3.0).comment("Okay.").build();
+            when(productService.addRating(any(RatingDTO.class), eq(VALID_ID), eq(TARGET_USER))).thenReturn(saved);
+
+            mockMvc.perform(post("/api/v1/products/{productId}/reviews/{userId}", VALID_ID, TARGET_USER)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{ \"userName\": \"Jane Doe\", \"rating\": 3.0, \"comment\": \"Okay.\" }"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.message").value("Review added."))
+                    .andExpect(jsonPath("$.data.userId").value(TARGET_USER));
+
+            verify(productService).addRating(any(RatingDTO.class), eq(VALID_ID), eq(TARGET_USER));
         }
     }
 }

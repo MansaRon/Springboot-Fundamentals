@@ -527,7 +527,7 @@ public interface ProductAPI {
     })
     ResponseEntity<ProductDTOApiResource> deleteAllProduct();
 
-    @Operation(tags = "Product Reviews", summary = "Add a review for a product")
+    @Operation(tags = "Product Reviews", summary = "Add a review on behalf of a user (admin only)")
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
@@ -579,6 +579,51 @@ public interface ProductAPI {
                     })
     })
     ResponseEntity<RatingDTOApiResource> addReview(@Valid RatingDTO rating, @ValidObjectId String productId, @ValidObjectId String userId);
+
+    @Operation(tags = "Product Reviews", summary = "Add a review as the logged-in user")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Review added successfully",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = RatingDTOApiResource.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Request failed, incorrect payload, or product already reviewed",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Not authorised to access resource",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Authorisation invalid",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    }),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = {
+                            @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                                    schema =
+                                    @Schema(implementation = GlobalApiErrorResponse.class))
+                    })
+    })
+    ResponseEntity<RatingDTOApiResource> addMyReview(@Valid RatingDTO rating, @ValidObjectId String productId);
 
     @Operation(tags = "Product Reviews", summary = "Get all reviews for a product")
     @ApiResponses({
