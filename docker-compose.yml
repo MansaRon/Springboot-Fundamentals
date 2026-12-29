@@ -5,7 +5,7 @@ services:
     ports:
       - "8080:8080"
     env_file:
-      - .env
+      - env_prod.properties
     environment:
       SPRING_PROFILES_ACTIVE: prod
     restart: unless-stopped
@@ -13,5 +13,5 @@ services:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
       interval: 30s
       timeout: 10s
-      start-period: 60s
+      start_period: 60s
       retries: 3
